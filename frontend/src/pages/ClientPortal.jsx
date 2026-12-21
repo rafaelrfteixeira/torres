@@ -11,6 +11,7 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertTriangle,
+  Layers,
 } from 'lucide-react';
 import PreventivasPortalTab from '../components/portal/PreventivasPortalTab';
 import LojasPortalTab from '../components/portal/LojasPortalTab';
@@ -36,6 +37,7 @@ const MODULE_ICONS = {
   'preventivas-bms': Cpu,
   'preventivas-sca': KeyRound,
   'preventivas-cftv': Video,
+  'preventivas-bms-sca-cftv': Layers,
   'lojas-sdai': Store,
   'lojas-bms': Activity,
   'executivo-os': PieChart,
@@ -46,6 +48,7 @@ const MODULE_SUBTITLES = {
   'preventivas-bms': 'Supervisão Técnica de Automação Predial (BMS)',
   'preventivas-sca': 'Supervisão Técnica de Sistema de Controle de Acesso (SCA)',
   'preventivas-cftv': 'Supervisão Técnica de Monitoramento e Câmeras (CFTV)',
+  'preventivas-bms-sca-cftv': 'Supervisão Técnica Integrada de BMS, Controle de Acesso (SCA) e CFTV',
   'lojas-sdai': 'Acompanhamento de Vistorias SDAI em Lojas e Unidades',
   'lojas-bms': 'Acompanhamento de Vistorias BMS em Lojas e Unidades',
   'executivo-os': 'Relatório Executivo de Ordens de Serviço e Chamados',

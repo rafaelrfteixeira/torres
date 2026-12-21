@@ -96,6 +96,75 @@ async function resolveSharePointIds(graphClient, targetListName) {
   return { siteId: _cachedSiteId, listId: _listIdCache.get(targetListName) };
 }
 
+function resolveSistemaConfig(tenantConfig, sistemaRaw) {
+  const sistema = String(sistemaRaw || 'sdai').toLowerCase();
+  const isBMS = sistema === 'bms';
+  const isSCA = sistema === 'sca';
+  const isCFTV = sistema === 'cftv';
+  const isHibrido = sistema === 'bms-sca-cftv';
+
+  const excelUrl = isHibrido
+    ? tenantConfig.excelPreventivasBmsScaCftvUrl
+    : (isCFTV
+      ? tenantConfig.excelPreventivasCftvUrl
+      : (isSCA
+        ? tenantConfig.excelPreventivasScaUrl
+        : (isBMS
+          ? (tenantConfig.excelPreventivasBmsUrl || tenantConfig.excelPreventivasUrl)
+          : tenantConfig.excelPreventivasUrl)));
+
+  const listaHistorico = isHibrido
+    ? tenantConfig.listaHistoricoPreventivasBmsScaCftv
+    : (isCFTV
+      ? tenantConfig.listaHistoricoPreventivasCftv
+      : (isSCA
+        ? tenantConfig.listaHistoricoPreventivasSca
+        : (isBMS
+          ? (tenantConfig.listaHistoricoPreventivasBms || tenantConfig.listaHistoricoPreventivas)
+          : tenantConfig.listaHistoricoPreventivas)));
+
+  const listaCorretivas = isHibrido
+    ? (tenantConfig.listaCorretivasBmsScaCftv || tenantConfig.listaCorretivas)
+    : (isCFTV
+      ? (tenantConfig.listaCorretivasCftv || tenantConfig.listaCorretivas)
+      : (isSCA
+        ? (tenantConfig.listaCorretivasSca || tenantConfig.listaCorretivas)
+        : (isBMS
+          ? (tenantConfig.listaCorretivasBms || tenantConfig.listaCorretivas)
+          : tenantConfig.listaCorretivas)));
+
+  return { sistema, isBMS, isSCA, isCFTV, isHibrido, excelUrl, listaHistorico, listaCorretivas };
+}
+
+function formatHybridLocalizacao(d) {
+  if (!d) return '';
+  const desc = String(d.descricao || '').trim();
+  const pav = String(d.pavimento || '').trim();
+  const parts = [];
+  const pushUnique = (val) => {
+    if (!val) return;
+    const lower = val.toLowerCase();
+    if (!parts.some((p) => p.toLowerCase() === lower)) parts.push(val);
+  };
+  pushUnique(desc);
+  if (pav && pav !== 'Área Comum') pushUnique(pav);
+  return parts.join(' - ');
+}
+
+function resolveSpecificDeviceSystem(sistemaBase, sistemaDispositivo, tipoDispositivo) {
+  const s = String(sistemaBase || 'sdai').toLowerCase();
+  if (s !== 'bms-sca-cftv') return s;
+
+  const explicit = String(sistemaDispositivo || '').trim().toLowerCase();
+  if (explicit === 'cftv' || explicit === 'sca' || explicit === 'bms') return explicit;
+
+  const tipo = String(tipoDispositivo || '').trim().toLowerCase();
+  if (tipo.includes('cftv') || tipo.includes('câmera') || tipo.includes('camera')) return 'cftv';
+  if (tipo.includes('sca') || tipo.includes('acesso') || tipo.includes('catraca') || tipo.includes('leitora')) return 'sca';
+  if (tipo.includes('bms') || tipo.includes('automa') || tipo.includes('fancoil') || tipo.includes('ilumina') || tipo.includes('medi')) return 'bms';
+  return 'bms';
+}
+
 // =====================================================
 // HANDLER: GET /api/preventivas/dispositivos
 // =====================================================
@@ -107,24 +176,7 @@ const getDispositivos = async (req, res, next) => {
     }
 
     const tenantConfig = req.tenantConfig;
-    const sistema = (req.query.sistema || req.body?.sistema || 'sdai').toLowerCase();
-    const isBMS = sistema === 'bms';
-    const isSCA = sistema === 'sca';
-    const isCFTV = sistema === 'cftv';
-    const excelUrl = isCFTV
-      ? tenantConfig.excelPreventivasCftvUrl
-      : (isSCA
-        ? tenantConfig.excelPreventivasScaUrl
-        : (isBMS
-          ? (tenantConfig.excelPreventivasBmsUrl || tenantConfig.excelPreventivasUrl)
-          : tenantConfig.excelPreventivasUrl));
-    const listaHistorico = isCFTV
-      ? tenantConfig.listaHistoricoPreventivasCftv
-      : (isSCA
-        ? tenantConfig.listaHistoricoPreventivasSca
-        : (isBMS
-          ? (tenantConfig.listaHistoricoPreventivasBms || tenantConfig.listaHistoricoPreventivas)
-          : tenantConfig.listaHistoricoPreventivas));
+    const { sistema, excelUrl } = resolveSistemaConfig(tenantConfig, req.query.sistema || req.body?.sistema);
 
     if (!excelUrl) {
       return res.status(400).json({
@@ -151,8 +203,8 @@ const getDispositivos = async (req, res, next) => {
         status: calcularStatusDispositivo(d.realizado, d.mesNumero, anoParam, now),
       }));
 
-      // Filtrar: apenas pendentes e atrasados (não realizados, não futuros)
-      const filtered = dispositivos.filter((d) => d.status === 'pendente' || d.status === 'atrasado');
+      // Filtrar: apenas pendentes e atrasados com mês programado válido (não realizados, não futuros, não cabeçalhos)
+      const filtered = dispositivos.filter((d) => d.mesNumero > 0 && (d.status === 'pendente' || d.status === 'atrasado'));
 
       return res.json({ success: true, data: filtered });
     }
@@ -168,8 +220,8 @@ const getDispositivos = async (req, res, next) => {
       timestamp: Date.now(),
     });
 
-    // Filtrar: apenas pendentes e atrasados (exclui realizados e futuros)
-    const filtered = dispositivos.filter((d) => d.status === 'pendente' || d.status === 'atrasado');
+    // Filtrar: apenas pendentes e atrasados com mês programado válido (exclui realizados, futuros e cabeçalhos)
+    const filtered = dispositivos.filter((d) => d.mesNumero > 0 && (d.status === 'pendente' || d.status === 'atrasado'));
 
     const totalAtrasados = filtered.filter((d) => d.status === 'atrasado').length;
     const totalPendentes = filtered.filter((d) => d.status === 'pendente').length;
@@ -197,31 +249,21 @@ const salvar = async (req, res, next) => {
     const formData = req.body;
     const graphClient = getGraphClient(accessToken);
 
-    const sistema = (formData.sistema || req.query.sistema || 'sdai').toLowerCase();
-    const isBMS = sistema === 'bms';
-    const isSCA = sistema === 'sca';
-    const isCFTV = sistema === 'cftv';
-    const excelUrl = isCFTV
-      ? tenantConfig.excelPreventivasCftvUrl
-      : (isSCA
-        ? tenantConfig.excelPreventivasScaUrl
-        : (isBMS
-          ? (tenantConfig.excelPreventivasBmsUrl || tenantConfig.excelPreventivasUrl)
-          : tenantConfig.excelPreventivasUrl));
-    const listaHistorico = isCFTV
-      ? tenantConfig.listaHistoricoPreventivasCftv
-      : (isSCA
-        ? tenantConfig.listaHistoricoPreventivasSca
-        : (isBMS
-          ? (tenantConfig.listaHistoricoPreventivasBms || tenantConfig.listaHistoricoPreventivas)
-          : tenantConfig.listaHistoricoPreventivas));
-    const listaCorretivas = isCFTV
-      ? (tenantConfig.listaCorretivasCftv || tenantConfig.listaCorretivas)
-      : (isSCA
-        ? (tenantConfig.listaCorretivasSca || tenantConfig.listaCorretivas)
-        : (isBMS
-          ? (tenantConfig.listaCorretivasBms || tenantConfig.listaCorretivas)
-          : tenantConfig.listaCorretivas));
+    const {
+      sistema,
+      isBMS,
+      isSCA,
+      isCFTV,
+      isHibrido,
+      excelUrl,
+      listaHistorico,
+      listaCorretivas,
+    } = resolveSistemaConfig(tenantConfig, formData.sistema || req.query.sistema);
+
+    const devSistema = resolveSpecificDeviceSystem(sistema, formData.sistemaDispositivo, formData.tipoDispositivo);
+    const devIsBMS = devSistema === 'bms';
+    const devIsSCA = devSistema === 'sca';
+    const devIsCFTV = devSistema === 'cftv';
 
     console.log('\n🚀 [Preventivas] Iniciando orquestração de salvamento...');
     console.log(`   Tenant: ${tenantSlug} | Sistema: ${sistema.toUpperCase()}`);
@@ -437,8 +479,18 @@ const salvar = async (req, res, next) => {
         const isSameComp = itemMes === compMes && itemAno === compAno;
         if (!isSameComp) return false;
 
-        // Duplicidade: para BMS, SCA e CFTV confere preferencialmente por TAG única; para SDAI por descrição única
-        // (tenants com `preventivasChaveTag` também usam a TAG, pois a descrição pode se repetir)
+        // Duplicidade:
+        // - Híbrido (BMS/SCA/CFTV): valida combinação TAG + Localização/Descrição (pois TAG/NVR pode repetir em pavimentos distintos)
+        // - BMS, SCA e CFTV: confere preferencialmente por TAG única
+        // - SDAI: por descrição única (ou TAG quando `preventivasChaveTag` estiver ativo)
+        if (isHibrido && targetTag) {
+          const sameTag = itemTag ? targetTag === itemTag : false;
+          if (!sameTag) return false;
+          if (targetDesc && itemDesc) {
+            return itemDesc === targetDesc || itemDesc.includes(targetDesc) || targetDesc.includes(itemDesc);
+          }
+          return true;
+        }
         if ((isBMS || isSCA || isCFTV || (chaveTag && targetTag !== 'TAG-N/A')) && targetTag) {
           return itemTag ? targetTag === itemTag : false;
         }
@@ -509,7 +561,7 @@ const salvar = async (req, res, next) => {
       Title: formData.tag || '',
       Localizacao: formData.localizacao || formData.descricao || '',
       Data_Execucao: toIsoDate(formData.dataExecucao),
-      Tipo_Dispositivo: formData.tipoDispositivo || (isBMS ? 'Painel de Automação de Iluminação' : (isSCA ? 'Dispositivo de Controle de Acesso (SCA)' : (isCFTV ? 'Câmera / Dispositivo CFTV' : 'Detector de Fumaça'))),
+      Tipo_Dispositivo: formData.tipoDispositivo || (devIsBMS ? 'Painel de Automação de Iluminação' : (devIsSCA ? 'Dispositivo de Controle de Acesso (SCA)' : (devIsCFTV ? 'Câmera / Dispositivo CFTV' : 'Detector de Fumaça'))),
       Status_Inspecao: formData.statusInspecao || 'Funcionando',
       Log_Checklist: checklistLog || '[]',
       OS_Vinculada: '',
@@ -555,7 +607,7 @@ const salvar = async (req, res, next) => {
     // Salvar mídias na biblioteca do SharePoint e renderizar nas colunas Imagem_1 / Imagem_2
     const anoAtual = new Date().getFullYear();
     const slugClean = (tenantSlug || 'tenant').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-    const sistemaClean = (sistema || 'sdai').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+    const sistemaClean = (devSistema || sistema || 'sdai').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
 
     let img1Name = formData.imagem1 ? `${slugClean}_${sistemaClean}_${anoAtual}_Hist_${historicoItemId}_Foto_01.jpg` : null;
     let img2Name = formData.imagem2 ? `${slugClean}_${sistemaClean}_${anoAtual}_Hist_${historicoItemId}_Foto_02.jpg` : null;
@@ -592,7 +644,7 @@ const salvar = async (req, res, next) => {
         try {
           const { listId: corretivaListId } = await resolveSharePointIds(graphClient, listaCorretivas);
 
-          const sistemaNome = isCFTV ? 'CFTV' : (isSCA ? 'SCA' : (isBMS ? 'BMS' : 'SDAI'));
+          const sistemaNome = devIsCFTV ? 'CFTV' : (devIsSCA ? 'SCA' : (devIsBMS ? 'BMS' : 'SDAI'));
           let osTitulo = '';
           if (semAcesso) {
             osTitulo = `[${sistemaNome}] Preventiva Sem Acesso - Dispositivo: ${formData.descricao || formData.tag}`;
@@ -611,23 +663,23 @@ const salvar = async (req, res, next) => {
           };
           const prioridade = prioridadeMap[(formData.gravidadeFalha || '').toLowerCase()] || 'Normal';
 
-          let categoriaOS = isCFTV
+          let categoriaOS = devIsCFTV
             ? 'CFTV - Circuito Fechado de TV'
-            : (isSCA
+            : (devIsSCA
               ? 'SCA - Sistema de Controle de Acesso'
-              : (isBMS ? 'BMS - Sistema de Automação Predial' : 'SDAI - Sistema Detecção Alarme Incêndio'));
+              : (devIsBMS ? 'BMS - Sistema de Automação Predial' : 'SDAI - Sistema Detecção Alarme Incêndio'));
           try {
             const cols = await graphClient.api(`/sites/${siteId}/lists/${corretivaListId}/columns`).get();
             const catCol = (cols.value || []).find(c => c.name === 'field_3' || (c.displayName || '').toLowerCase() === 'categoria');
             if (catCol?.choice?.choices?.length) {
               const choices = catCol.choice.choices;
-              if (isCFTV) {
+              if (devIsCFTV) {
                 const cftvChoice = choices.find(c => c.toUpperCase().includes('CFTV') || c.toUpperCase().includes('CAMERA') || c.toUpperCase().includes('CÂMERA'));
                 if (cftvChoice) categoriaOS = cftvChoice;
-              } else if (isSCA) {
+              } else if (devIsSCA) {
                 const scaChoice = choices.find(c => c.toUpperCase().includes('SCA') || c.toUpperCase().includes('ACESSO'));
                 if (scaChoice) categoriaOS = scaChoice;
-              } else if (isBMS) {
+              } else if (devIsBMS) {
                 const bmsChoice = choices.find(c => c.toUpperCase().includes('BMS') || c.toUpperCase().includes('AUTOMAÇÃO') || c.toUpperCase().includes('AUTOMACAO'));
                 if (bmsChoice) categoriaOS = bmsChoice;
               } else {
@@ -903,31 +955,16 @@ const getDashboardStatus = async (req, res, next) => {
     }
 
     const tenantConfig = req.tenantConfig;
-    const sistema = (req.query.sistema || 'sdai').toLowerCase();
-    const isBMS = sistema === 'bms';
-    const isSCA = sistema === 'sca';
-    const isCFTV = sistema === 'cftv';
-    const excelUrl = isCFTV
-      ? tenantConfig.excelPreventivasCftvUrl
-      : (isSCA
-        ? tenantConfig.excelPreventivasScaUrl
-        : (isBMS
-          ? (tenantConfig.excelPreventivasBmsUrl || tenantConfig.excelPreventivasUrl)
-          : tenantConfig.excelPreventivasUrl));
-    const listaHistorico = isCFTV
-      ? tenantConfig.listaHistoricoPreventivasCftv
-      : (isSCA
-        ? tenantConfig.listaHistoricoPreventivasSca
-        : (isBMS
-          ? (tenantConfig.listaHistoricoPreventivasBms || tenantConfig.listaHistoricoPreventivas)
-          : tenantConfig.listaHistoricoPreventivas));
-    const listaCorretivas = isCFTV
-      ? (tenantConfig.listaCorretivasCftv || tenantConfig.listaCorretivas)
-      : (isSCA
-        ? (tenantConfig.listaCorretivasSca || tenantConfig.listaCorretivas)
-        : (isBMS
-          ? (tenantConfig.listaCorretivasBms || tenantConfig.listaCorretivas)
-          : tenantConfig.listaCorretivas));
+    const {
+      sistema,
+      isBMS,
+      isSCA,
+      isCFTV,
+      isHibrido,
+      excelUrl,
+      listaHistorico,
+      listaCorretivas,
+    } = resolveSistemaConfig(tenantConfig, req.query.sistema);
 
     if (!excelUrl) {
       return res.status(400).json({
@@ -1110,16 +1147,29 @@ const getDashboardStatus = async (req, res, next) => {
     const anoAtualReal = now.getFullYear();
 
     const dispositivosProcessados = todosDispositivos.map((d, index) => {
-      const usaChaveTag = isBMS || isSCA || isCFTV || Boolean(tenantConfig.preventivasChaveTag);
+      const usaChaveTag = isBMS || isSCA || isCFTV || isHibrido || Boolean(tenantConfig.preventivasChaveTag);
       const tag = usaChaveTag
         ? (d.rawTag || d.tag || ((d.pavimento && d.laco) ? `${d.pavimento} ${d.laco}` : (d.laco || d.descricao || `TAG-${index + 1}`)))
         : ((d.pavimento && d.laco) ? `${d.pavimento} ${d.laco}` : (d.laco || d.descricao || `TAG-${index + 1}`));
       const tagKey = tag.trim().toUpperCase();
       const descKey = (d.descricao || '').trim().toUpperCase();
+      const hybridLocKey = isHibrido ? formatHybridLocalizacao(d).trim().toUpperCase() : '';
 
-      // Busca prioritária: para BMS, SCA e tenants com chave por TAG busca por Tag única; para SDAI por Descrição
+      // Busca prioritária: para BMS, SCA, CFTV e tenants com chave por TAG busca por Tag única;
+      // no híbrido desambigua também pela localização (Descrição - Pavimento) quando houver múltiplas ocorrências da mesma TAG
       let logsDoAtivo = [];
-      if (usaChaveTag && tagKey) {
+      if (isHibrido && tagKey) {
+        const tagCandidates = logsPorTag.get(tagKey) || [];
+        if (hybridLocKey) {
+          logsDoAtivo = tagCandidates.filter((l) => {
+            const lDesc = (l.descricao || '').trim().toUpperCase();
+            return lDesc === hybridLocKey || (descKey && lDesc === descKey);
+          });
+        }
+        if (logsDoAtivo.length === 0 && tagCandidates.length === 1 && !hybridLocKey) {
+          logsDoAtivo = tagCandidates;
+        }
+      } else if (usaChaveTag && tagKey) {
         logsDoAtivo = logsPorTag.get(tagKey) || [];
       } else if (descKey) {
         logsDoAtivo = logsPorDesc.get(descKey) || [];
@@ -1132,7 +1182,7 @@ const getDashboardStatus = async (req, res, next) => {
           }
         }
       }
-      if (logsDoAtivo.length === 0 && !isBMS && !isSCA && !isCFTV) {
+      if (logsDoAtivo.length === 0 && !isBMS && !isSCA && !isCFTV && !isHibrido) {
         logsDoAtivo = logsPorTag.get(tagKey) || [];
       }
 
@@ -1157,8 +1207,8 @@ const getDashboardStatus = async (req, res, next) => {
         rawTag: d.rawTag || d.tag,
         descricao: d.descricao,
         localizacao: d.descricao || d.pavimento || '',
-        tipo: d.tipo || (isBMS ? 'Medição' : (isSCA ? 'Controle de Acesso' : (isCFTV ? 'CFTV' : 'Dispositivo de Incêndio'))),
-        laco: (isBMS || isSCA || isCFTV) ? (d.laco || '') : (d.laco || 'LAÇO 01'),
+        tipo: d.tipo || (isHibrido ? 'BMS / SCA / CFTV' : (isBMS ? 'Medição' : (isSCA ? 'Controle de Acesso' : (isCFTV ? 'CFTV' : 'Dispositivo de Incêndio')))),
+        laco: (isBMS || isSCA || isCFTV || isHibrido) ? (d.laco || '') : (d.laco || 'LAÇO 01'),
         pavimento: d.pavimento || 'Área Comum',
         mesMantencao: d.mesMantencao || '-',
         mesNumero: d.mesNumero,
@@ -1388,9 +1438,16 @@ const goToList = async (req, res, next) => {
     const isBMS = sistema === 'bms';
     const isSCA = sistema === 'sca';
     const isCFTV = sistema === 'cftv';
+    const isHibrido = sistema === 'bms-sca-cftv';
 
     let listName = tenantConfig[listKey];
-    if (isCFTV) {
+    if (isHibrido) {
+      if (listKey === 'listaHistoricoPreventivas' || listKey === 'listaHistoricoPreventivasBmsScaCftv') {
+        listName = tenantConfig.listaHistoricoPreventivasBmsScaCftv || tenantConfig.listaHistoricoPreventivas;
+      } else if (listKey === 'listaCorretivas' || listKey === 'listaCorretivasBmsScaCftv') {
+        listName = tenantConfig.listaCorretivasBmsScaCftv || tenantConfig.listaCorretivas;
+      }
+    } else if (isCFTV) {
       if (listKey === 'listaHistoricoPreventivas' || listKey === 'listaHistoricoPreventivasCftv') {
         listName = tenantConfig.listaHistoricoPreventivasCftv || tenantConfig.listaHistoricoPreventivas;
       } else if (listKey === 'listaCorretivas' || listKey === 'listaCorretivasCftv') {
@@ -1409,11 +1466,7 @@ const goToList = async (req, res, next) => {
         listName = tenantConfig.listaCorretivasBms || tenantConfig.listaCorretivas;
       }
     } else {
-      if (!listName && listKey === 'listaHistoricoPreventivasBms') {
-        listName = tenantConfig.listaHistoricoPreventivas;
-      } else if (!listName && listKey === 'listaHistoricoPreventivasSca') {
-        listName = tenantConfig.listaHistoricoPreventivas;
-      } else if (!listName && listKey === 'listaHistoricoPreventivasCftv') {
+      if (!listName && (listKey === 'listaHistoricoPreventivasBms' || listKey === 'listaHistoricoPreventivasSca' || listKey === 'listaHistoricoPreventivasCftv' || listKey === 'listaHistoricoPreventivasBmsScaCftv')) {
         listName = tenantConfig.listaHistoricoPreventivas;
       }
     }

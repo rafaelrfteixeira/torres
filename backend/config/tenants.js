@@ -211,10 +211,14 @@ const shoppings = {
     listaBMS: null,
     excelLojasUrl: 'https://torrescx.sharepoint.com/:x:/s/Manutencao/IQCLpesnBCgqRr9YPpgSksNxAR6NLfo6l-p6fNq0TFL2ccE',
     ccEmails: ['carlos.gueiros@torrescx.com.br'],
-    // Preventivas Área Comum
+    // Preventivas Área Comum (SDAI)
     excelPreventivasUrl: 'https://torrescx.sharepoint.com/:x:/s/Manutencao/IQBE0wOaCrU0Q7YqeNP7WDbcAfTA7qILZ6QWmHFKC_nZ5hM',
     listaHistoricoPreventivas: 'EMPRESARIAL_CICERO_DIAS_PREVENTIVAS_2026',
+    // Preventivas Área Comum (Híbrido: BMS / SCA / CFTV)
+    excelPreventivasBmsScaCftvUrl: 'https://torrescx.sharepoint.com/:x:/s/Manutencao/IQBLKDnSkU2hRZuG3THvWjhcAVuQ07ZO7PDgAOpTYe76tPw',
+    listaHistoricoPreventivasBmsScaCftv: 'EMPRESARIAL_CICERO_DIAS_PREVENTIVAS_BMS_SCA_CFTV',
     listaCorretivas: 'CC-2021-11-656-MAN-CD-SISTEMAS',
+    listaCorretivasBmsScaCftv: 'CC-2021-11-656-MAN-CD-SISTEMAS',
     responsavelShopping: {
       sdai: {
         solicitante: 'Maria Raquel',

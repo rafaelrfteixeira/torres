@@ -285,6 +285,55 @@ function getCFTVSubmenus(tenant) {
 }
 
 /**
+ * Gera os submenus padrão para o módulo híbrido (BMS / SCA / CFTV)
+ * @param {string} tenant - ID do tenant
+ * @returns {Array} Lista de submenus
+ */
+function getHybridBMSSCACFTVSubmenus(tenant) {
+  const isEmpresarialCiceroDias = tenant === 'empresarial-cicero-dias';
+  const hasActive = isEmpresarialCiceroDias;
+
+  return [
+    {
+      id: 'dashboard-preventivas',
+      label: 'Dashboard Preventivas',
+      route: `/${tenant}/bms-sca-cftv/preventivas/dashboard`,
+      icon: 'activity',
+      comingSoon: !hasActive,
+    },
+    {
+      id: 'preventivas-area-comum',
+      label: 'Preventivas Área Comum',
+      route: `/${tenant}/bms-sca-cftv/preventivas/area-comum`,
+      icon: 'wrench',
+      comingSoon: !hasActive,
+    },
+    {
+      id: 'corretivas',
+      label: 'Corretivas/Ocorrências',
+      route: `/${tenant}/bms-sca-cftv/corretivas`,
+      icon: 'alert-triangle',
+      comingSoon: !hasActive,
+    },
+    {
+      id: 'relatorios',
+      label: 'Relatórios',
+      route: `/${tenant}/bms-sca-cftv/relatorios`,
+      icon: 'file-text',
+      comingSoon: !hasActive,
+    },
+    {
+      id: 'cadastros',
+      label: 'Cadastros',
+      route: `/${tenant}/bms-sca-cftv/cadastros`,
+      icon: 'database',
+      isCadastros: true,
+      comingSoon: !hasActive,
+    },
+  ];
+}
+
+/**
  * Retorna a configuração de menus para um tenant específico.
  * @param {string} tenant - ID do tenant (ex: 'riomar-recife')
  * @returns {Array} Array de sistemas com seus submenus
@@ -319,9 +368,7 @@ export function getMenuConfig(tenant) {
     ],
     'empresarial-cicero-dias': [
       { id: 'sdai', label: 'SDAI', icon: 'flame', submenus: getSDAISubmenus(tenant) },
-      { id: 'bms', label: 'BMS', icon: 'cpu', submenus: getBMSSubmenus(tenant) },
-      { id: 'sca', label: 'SCA', icon: 'shield', submenus: getSCASubmenus(tenant) },
-      { id: 'cftv', label: 'CFTV', icon: 'video', submenus: getCFTVSubmenus(tenant) },
+      { id: 'bms-sca-cftv', label: 'BMS / SCA / CFTV', icon: 'layers', submenus: getHybridBMSSCACFTVSubmenus(tenant) },
     ],
     'empresarial-kronos': [
       { id: 'sdai', label: 'SDAI', icon: 'flame', submenus: getSDAISubmenus(tenant) },

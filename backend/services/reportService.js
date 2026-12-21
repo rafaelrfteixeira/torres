@@ -120,20 +120,30 @@ async function resolveSharePointIds(graphClient, targetListName) {
   return { siteId: site.id, listId: found.id };
 }
 
+function resolveSistemaFlags(sistema = 'sdai') {
+  const s = String(sistema || 'sdai').toLowerCase();
+  return {
+    isBMS: s === 'bms',
+    isSCA: s === 'sca',
+    isCFTV: s === 'cftv',
+    isHibrido: s === 'bms-sca-cftv',
+  };
+}
+
 /**
  * Busca histórico de preventivas da lista Microsoft Lists
  */
 async function fetchPreventiveHistory(graphClient, tenantConfig, mes, ano, sistema = 'sdai') {
-  const isBMS = String(sistema).toLowerCase() === 'bms';
-  const isSCA = String(sistema).toLowerCase() === 'sca';
-  const isCFTV = String(sistema).toLowerCase() === 'cftv';
-  const listName = isCFTV
-    ? tenantConfig.listaHistoricoPreventivasCftv
-    : (isSCA
-      ? tenantConfig.listaHistoricoPreventivasSca
-      : (isBMS
-        ? (tenantConfig.listaHistoricoPreventivasBms || tenantConfig.listaHistoricoPreventivas)
-        : tenantConfig.listaHistoricoPreventivas));
+  const { isBMS, isSCA, isCFTV, isHibrido } = resolveSistemaFlags(sistema);
+  const listName = isHibrido
+    ? tenantConfig.listaHistoricoPreventivasBmsScaCftv
+    : (isCFTV
+      ? tenantConfig.listaHistoricoPreventivasCftv
+      : (isSCA
+        ? tenantConfig.listaHistoricoPreventivasSca
+        : (isBMS
+          ? (tenantConfig.listaHistoricoPreventivasBms || tenantConfig.listaHistoricoPreventivas)
+          : tenantConfig.listaHistoricoPreventivas)));
   if (!listName) return [];
 
   const { siteId, listId } = await resolveSharePointIds(graphClient, listName);
@@ -203,7 +213,8 @@ async function fetchPreventiveHistory(graphClient, tenantConfig, mes, ano, siste
     return {
       id: item.id,
       tag: f.Title || f.TAG || 'TAG-N/A',
-      descricao: f.Localizacao || f.Descricao || f.Tipo_Dispositivo || (isBMS ? 'Dispositivo BMS' : 'Dispositivo de Incêndio'),
+      tipo: f.Tipo_Dispositivo || '',
+      descricao: f.Localizacao || f.Descricao || f.Tipo_Dispositivo || (isHibrido ? 'Dispositivo BMS / SCA / CFTV' : (isBMS ? 'Dispositivo BMS' : 'Dispositivo de Incêndio')),
       statusPonto,
       dataExecucao,
       horaInicio,
@@ -365,16 +376,16 @@ async function getListColumnMapping(graphClient, siteId, listId, listName) {
  * Busca ordens corretivas vinculadas
  */
 async function fetchCorretivas(graphClient, tenantConfig, sistema = 'sdai') {
-  const isBMS = String(sistema).toLowerCase() === 'bms';
-  const isSCA = String(sistema).toLowerCase() === 'sca';
-  const isCFTV = String(sistema).toLowerCase() === 'cftv';
-  const listName = isCFTV
-    ? (tenantConfig.listaCorretivasCftv || tenantConfig.listaCorretivas)
-    : (isSCA
-      ? (tenantConfig.listaCorretivasSca || tenantConfig.listaCorretivas)
-      : (isBMS
-        ? (tenantConfig.listaCorretivasBms || tenantConfig.listaCorretivas)
-        : tenantConfig.listaCorretivas));
+  const { isBMS, isSCA, isCFTV, isHibrido } = resolveSistemaFlags(sistema);
+  const listName = isHibrido
+    ? (tenantConfig.listaCorretivasBmsScaCftv || tenantConfig.listaCorretivas)
+    : (isCFTV
+      ? (tenantConfig.listaCorretivasCftv || tenantConfig.listaCorretivas)
+      : (isSCA
+        ? (tenantConfig.listaCorretivasSca || tenantConfig.listaCorretivas)
+        : (isBMS
+          ? (tenantConfig.listaCorretivasBms || tenantConfig.listaCorretivas)
+          : tenantConfig.listaCorretivas)));
   if (!listName) return new Map();
 
   try {
@@ -446,16 +457,16 @@ async function fetchCorretivas(graphClient, tenantConfig, sistema = 'sdai') {
  * Busca Matriz Mestra completa do tenant para conciliação de rotinas e passivos
  */
 async function fetchMatrizMestra(accessToken, tenantConfig, sistema = 'sdai', ano = new Date().getFullYear()) {
-  const isBMS = String(sistema).toLowerCase() === 'bms';
-  const isSCA = String(sistema).toLowerCase() === 'sca';
-  const isCFTV = String(sistema).toLowerCase() === 'cftv';
-  const excelUrl = isCFTV
-    ? tenantConfig.excelPreventivasCftvUrl
-    : (isSCA
-      ? tenantConfig.excelPreventivasScaUrl
-      : (isBMS
-        ? (tenantConfig.excelPreventivasBmsUrl || tenantConfig.excelPreventivasUrl)
-        : tenantConfig.excelPreventivasUrl));
+  const { isBMS, isSCA, isCFTV, isHibrido } = resolveSistemaFlags(sistema);
+  const excelUrl = isHibrido
+    ? tenantConfig.excelPreventivasBmsScaCftvUrl
+    : (isCFTV
+      ? tenantConfig.excelPreventivasCftvUrl
+      : (isSCA
+        ? tenantConfig.excelPreventivasScaUrl
+        : (isBMS
+          ? (tenantConfig.excelPreventivasBmsUrl || tenantConfig.excelPreventivasUrl)
+          : tenantConfig.excelPreventivasUrl)));
 
   if (!excelUrl) {
     return [];
@@ -480,6 +491,8 @@ function generateHTMLReport({ tenantName, tenantConfig, mes, ano, sistema = 'sda
   const isBMS = sistemaUpper === 'BMS';
   const isSCA = sistemaUpper === 'SCA';
   const isCFTV = sistemaUpper === 'CFTV';
+  const isHibrido = sistemaUpper === 'BMS-SCA-CFTV';
+  const sistemaBadge = isHibrido ? 'BMS / SCA / CFTV' : sistemaUpper;
   const dataEmissaoStr = new Date().toLocaleDateString('pt-BR');
 
   const SISTEMAS_MAP = {
@@ -487,8 +500,9 @@ function generateHTMLReport({ tenantName, tenantConfig, mes, ano, sistema = 'sda
     BMS: 'Sistema de Gerenciamento Predial',
     SCA: 'Sistema de Controle de Acesso',
     CFTV: 'Circuito Fechado de TV (CFTV)',
+    'BMS-SCA-CFTV': 'Sistemas Integrados de Automação (BMS), Controle de Acesso (SCA) e CFTV',
   };
-  const sistemaCompleto = SISTEMAS_MAP[sistemaUpper] || `Sistema de ${sistemaUpper}`;
+  const sistemaCompleto = SISTEMAS_MAP[sistemaUpper] || `Sistema de ${sistemaBadge}`;
 
   // Torres Logo (Fixo)
   const torresLogoBase64 = getLocalImageBase64('../../docs/logo_torres.png') ||
@@ -605,10 +619,11 @@ function generateHTMLReport({ tenantName, tenantConfig, mes, ano, sistema = 'sda
       </div>
     ` : '';
 
+    const showDescInline = dev.descricao && !String(dev.tag || '').toLowerCase().includes(String(dev.descricao).toLowerCase());
     return `
       <div class="device-card-exact">
         <div class="exact-header">
-          <h2>TAG: ${dev.tag} <span>- ${dev.descricao}</span></h2>
+          <h2>TAG: ${dev.tag}${showDescInline ? ` <span>- ${dev.descricao}</span>` : ''}</h2>
           <div style="display: flex; align-items: center; gap: 8px;">
             ${isAtrasadoBadge}
             <div class="${badgeClass}">${badgeText}</div>
@@ -616,6 +631,7 @@ function generateHTMLReport({ tenantName, tenantConfig, mes, ano, sistema = 'sda
         </div>
 
         <div class="exact-meta-row">
+          ${isHibrido && dev.tipo ? `<span>Sistema: <strong>${dev.tipo}</strong></span>` : ''}
           <span>Data Execução: <strong>${dev.dataExecucao}</strong></span>
           <span>Período: <strong>${dev.horaInicio} às ${dev.horaFim}</strong></span>
           <span>Tempo total: <strong>${dev.tempoTotal}</strong></span>
@@ -1335,7 +1351,7 @@ function generateHTMLReport({ tenantName, tenantConfig, mes, ano, sistema = 'sda
                 <!-- Título Principal e Competência -->
                 <div class="cover-title-section">
                     <h1 class="cover-main-title">
-                        Relatório de Manutenção Preventiva do ${sistemaCompleto} - ${sistemaUpper}
+                        Relatório de Manutenção Preventiva do ${sistemaCompleto} - ${sistemaBadge}
                     </h1>
                     <p class="cover-competence">
                         Competência Operacional: <strong>${nomeMesStr}/${ano}</strong>
@@ -1360,7 +1376,7 @@ function generateHTMLReport({ tenantName, tenantConfig, mes, ano, sistema = 'sda
                 <div class="cover-meta-grid">
                     <div class="cover-meta-group">
                         <div class="meta-card-label">SISTEMA / ESPECIALIDADE</div>
-                        <div class="meta-card-val">${sistemaCompleto} (${sistemaUpper})</div>
+                        <div class="meta-card-val">${sistemaCompleto} (${sistemaBadge})</div>
                     </div>
                     <div class="cover-meta-group">
                         <div class="meta-card-label">DATA DE EMISSÃO</div>
@@ -1425,7 +1441,7 @@ function generateHTMLReport({ tenantName, tenantConfig, mes, ano, sistema = 'sda
 
         <!-- Rodapé -->
         <footer class="norm-footer">
-            ${isBMS || isSCA || isCFTV ? `
+            ${isBMS || isSCA || isCFTV || isHibrido ? `
             * Este documento emite o parecer de conformidade situacional técnica com base nos ensaios executados por
             amostragem programada. As pendências críticas listadas acima demandam acompanhamento cronológico através das Ordens de Serviço
             supracitadas.
@@ -1489,10 +1505,20 @@ async function generateMonthlyPreventiveReport(graphClient, accessToken, tenantC
     // Match na Matriz Mestra:
     // Para BMS e SCA, busca prioritariamente pela TAG única do ativo
     let matched = null;
-    const isSCA = String(sistema).toLowerCase() === 'sca';
-    const isBMS = String(sistema).toLowerCase() === 'bms';
-    const isCFTV = String(sistema).toLowerCase() === 'cftv';
-    if ((isBMS || isSCA || isCFTV || tenantConfig.preventivasChaveTag) && devTag) {
+    const { isBMS, isSCA, isCFTV, isHibrido } = resolveSistemaFlags(sistema);
+    if (isHibrido && devTag) {
+      matched = todosDispositivos.find((d) => {
+        const dRaw = (d.rawTag || d.tag || '').trim().toUpperCase();
+        const dDesc = (d.descricao || '').trim().toUpperCase();
+        const dPav = (d.pavimento || '').trim().toUpperCase();
+        const dFullLoc = [dDesc, dPav && dPav !== 'ÁREA COMUM' ? dPav : ''].filter(Boolean).join(' - ');
+        if (dRaw === devTag && devDesc) {
+          return dFullLoc === devDesc || dDesc === devDesc;
+        }
+        return false;
+      });
+    }
+    if (!matched && (isBMS || isSCA || isCFTV || isHibrido || tenantConfig.preventivasChaveTag) && devTag) {
       matched = todosDispositivos.find((d) => (d.rawTag || d.tag || '').trim().toUpperCase() === devTag);
     }
     if (!matched && devDesc) {

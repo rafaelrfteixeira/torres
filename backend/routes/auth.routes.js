@@ -134,6 +134,7 @@ router.get('/profile', (req, res) => {
     excelPreventivasBmsUrl: shoppings[key]?.excelPreventivasBmsUrl || '',
     excelPreventivasScaUrl: shoppings[key]?.excelPreventivasScaUrl || '',
     excelPreventivasCftvUrl: shoppings[key]?.excelPreventivasCftvUrl || '',
+    excelPreventivasBmsScaCftvUrl: shoppings[key]?.excelPreventivasBmsScaCftvUrl || '',
     responsavelShopping: shoppings[key]?.responsavelShopping || {},
     listaSDAI: shoppings[key]?.listaSDAI || null,
     listaBMS: shoppings[key]?.listaBMS || null,
@@ -143,10 +144,12 @@ router.get('/profile', (req, res) => {
     listaHistoricoPreventivasBms: shoppings[key]?.listaHistoricoPreventivasBms || null,
     listaHistoricoPreventivasSca: shoppings[key]?.listaHistoricoPreventivasSca || null,
     listaHistoricoPreventivasCftv: shoppings[key]?.listaHistoricoPreventivasCftv || null,
+    listaHistoricoPreventivasBmsScaCftv: shoppings[key]?.listaHistoricoPreventivasBmsScaCftv || null,
     listaCorretivas: shoppings[key]?.listaCorretivas || null,
     listaCorretivasBms: shoppings[key]?.listaCorretivasBms || null,
     listaCorretivasSca: shoppings[key]?.listaCorretivasSca || null,
     listaCorretivasCftv: shoppings[key]?.listaCorretivasCftv || null,
+    listaCorretivasBmsScaCftv: shoppings[key]?.listaCorretivasBmsScaCftv || null,
     novaCorretivaUrl: shoppings[key]?.novaCorretivaUrl || null,
   }));
 

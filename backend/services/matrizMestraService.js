@@ -128,21 +128,47 @@ function findRealizadoColumnIndex(header, anoAlvo) {
  */
 function calcularStatusDispositivo(realizado, mesNumero, anoAlvo, now = new Date()) {
   if (realizado) return 'realizado';
+  if (!mesNumero || mesNumero <= 0) return 'sem_programacao';
 
   const anoReal = now.getFullYear();
   const mesReal = now.getMonth() + 1;
   const anoRef = Number(anoAlvo) || anoReal;
 
   if (anoRef < anoReal) {
-    return mesNumero > 0 ? 'atrasado' : 'pendente';
+    return 'atrasado';
   }
   if (anoRef > anoReal) {
     return 'futuro';
   }
-  if (mesNumero > 0 && mesNumero < mesReal) return 'atrasado';
+  if (mesNumero < mesReal) return 'atrasado';
   if (mesNumero === mesReal) return 'pendente';
   if (mesNumero > mesReal) return 'futuro';
-  return 'pendente';
+  return 'sem_programacao';
+}
+
+/**
+ * Identifica linhas de cabeçalho repetidas dentro da planilha (ex.: seções separadas por sistema).
+ */
+function isRepeatedHeaderRow({ pavimento, rawTag, tipo, rawDescricao, mesTexto, realizadoRaw, mesNumero }) {
+  if (mesNumero > 0) return false;
+
+  const pav = (pavimento || '').toLowerCase();
+  const tag = (rawTag || '').toLowerCase();
+  const tp = (tipo || '').toLowerCase();
+  const desc = (rawDescricao || '').toLowerCase();
+  const mes = (mesTexto || '').toLowerCase();
+  const real = (realizadoRaw || '').toLowerCase();
+
+  const headerSignals = [
+    ['pavimento', 'piso', 'nível', 'nivel', 'setor', 'local'].includes(pav),
+    ['tag', 'id', 'código', 'codigo', 'identificação', 'identificacao', 'nvr', 'ativo'].includes(tag),
+    ['tipo', 'tipo de equipamento', 'tipo do equipamento', 'tipo equipamento', 'tipo dispositivo', 'categoria', 'sistema'].includes(tp),
+    ['descrição', 'descricao', 'localização', 'localizacao', 'ponto', 'dispositivo', 'equipamento'].includes(desc),
+    mes.includes('mês') || mes.includes('mes') || mes.includes('manutenção') || mes.includes('manutencao') || mes.includes('programação') || mes.includes('programacao'),
+    real.includes('realizado') || real === 'status' || real === 'check',
+  ].filter(Boolean).length;
+
+  return headerSignals >= 2;
 }
 
 /**
@@ -204,13 +230,13 @@ function parseMatrizMestra(buffer, ano = new Date().getFullYear()) {
     tagIdx = header.findIndex((h) => h === 'item' || h === 'nº' || h === 'no.' || h === 'número' || h === 'numero');
   }
 
-  // 4. Tipo de equipamento
-  let tipoIdx = header.findIndex((h) => (h.includes('tipo de equipamento') || h.includes('tipo do equipamento') || h.includes('tipo equipamento') || h.includes('equipamento') || h.includes('tipo dispositivo') || h.includes('categoria')));
+  // 4. Tipo de equipamento (ou sistema em planilhas híbridas)
+  let tipoIdx = header.findIndex((h) => h === 'tipo' || h.includes('tipo de equipamento') || h.includes('tipo do equipamento') || h.includes('tipo equipamento') || h.includes('tipo dispositivo') || h.includes('categoria'));
   if (tipoIdx === -1) {
     tipoIdx = header.findIndex((h) => h.includes('tipo') && !h.includes('dispositivo'));
   }
   if (tipoIdx === -1) {
-    tipoIdx = header.findIndex((h) => h.includes('tipo'));
+    tipoIdx = header.findIndex((h) => h.includes('tipo') || h.includes('equipamento'));
   }
 
   // 5. Pavimento / Local
@@ -265,6 +291,10 @@ function parseMatrizMestra(buffer, ano = new Date().getFullYear()) {
       const tag = rawTag || (laco ? (pavimento ? `${pavimento} ${laco}` : laco) : (rawDescricao || 'TAG-N/A'));
 
       const mesNumero = parseMesNumero(mesTexto);
+      if (isRepeatedHeaderRow({ pavimento, rawTag, tipo, rawDescricao, mesTexto, realizadoRaw, mesNumero })) {
+        return null;
+      }
+
       const realizado = realizadoRaw === 'sim' || realizadoRaw === 's' || realizadoRaw === 'yes' || realizadoRaw === 'ok';
       const status = calcularStatusDispositivo(realizado, mesNumero, anoAlvo, now);
 
@@ -288,7 +318,7 @@ function parseMatrizMestra(buffer, ano = new Date().getFullYear()) {
         status,
       };
     })
-    .filter((d) => d.descricao !== '' || d.tag !== 'TAG-N/A');
+    .filter((d) => d && (d.descricao !== '' || d.tag !== 'TAG-N/A'));
 
   const mesResumo = {};
   dispositivos.forEach((d) => {

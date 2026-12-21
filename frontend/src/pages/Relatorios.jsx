@@ -59,6 +59,8 @@ export default function Relatorios({ shoppingsMetadata = [] }) {
         return 'SCA';
       case 'cftv':
         return 'CFTV';
+      case 'bms-sca-cftv':
+        return 'BMS / SCA / CFTV';
       default:
         return (sys || 'SDAI').toUpperCase();
     }
@@ -318,7 +320,7 @@ export default function Relatorios({ shoppingsMetadata = [] }) {
                 Sistema Operacional
               </label>
               <div className="px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-lg text-sm text-slate-600 font-medium">
-                {(sistema || 'Preventivas Área Comum').toUpperCase()}
+                {getSistemaNome(currentSistema)}
               </div>
             </div>
           )}

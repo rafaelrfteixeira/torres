@@ -17,6 +17,7 @@ import DashboardPreventivas from './pages/DashboardPreventivas';
 import DashboardPreventivasBMS from './pages/DashboardPreventivasBMS';
 import DashboardPreventivasSCA from './pages/DashboardPreventivasSCA';
 import DashboardPreventivasCFTV from './pages/DashboardPreventivasCFTV';
+import DashboardPreventivasHibrido from './pages/DashboardPreventivasHibrido';
 import OfflineBanner from './components/OfflineBanner';
 import InstallPWA from './components/InstallPWA';
 import { db } from './services/db';
@@ -66,6 +67,12 @@ function ActivePreventivasCFTVRoute({ children }) {
   return TENANTS_WITH_PREVENTIVAS_CFTV.includes(tenant) ? children : <ComingSoon />;
 }
 
+const TENANTS_WITH_PREVENTIVAS_BMS_SCA_CFTV = ['empresarial-cicero-dias'];
+function ActivePreventivasBMSSCACFTVRoute({ children }) {
+  const { tenant } = useParams();
+  return TENANTS_WITH_PREVENTIVAS_BMS_SCA_CFTV.includes(tenant) ? children : <ComingSoon />;
+}
+
 const TENANTS_WITH_CORRETIVAS = ['salvador-norte', 'empresarial-rui-barbosa', 'shopping-guararapes', 'empresarial-cicero-dias', 'empresarial-kronos', 'plaza-shopping-recife', 'riomar-kennedy', 'riomar-recife', 'shopping-recife', 'jcpm-trade-center', 'beach-class', 'riomar-aracaju', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz'];
 function ActiveCorretivasRoute({ children }) {
   const { tenant } = useParams();
@@ -74,7 +81,7 @@ function ActiveCorretivasRoute({ children }) {
 
 function ActiveReportsRoute({ children }) {
   const { tenant } = useParams();
-  const hasAccess = TENANTS_WITH_PREVENTIVAS.includes(tenant) || TENANTS_WITH_CORRETIVAS.includes(tenant) || TENANTS_WITH_PREVENTIVAS_BMS.includes(tenant) || TENANTS_WITH_PREVENTIVAS_SCA.includes(tenant) || TENANTS_WITH_PREVENTIVAS_CFTV.includes(tenant);
+  const hasAccess = TENANTS_WITH_PREVENTIVAS.includes(tenant) || TENANTS_WITH_CORRETIVAS.includes(tenant) || TENANTS_WITH_PREVENTIVAS_BMS.includes(tenant) || TENANTS_WITH_PREVENTIVAS_SCA.includes(tenant) || TENANTS_WITH_PREVENTIVAS_CFTV.includes(tenant) || TENANTS_WITH_PREVENTIVAS_BMS_SCA_CFTV.includes(tenant);
   return hasAccess ? children : <ComingSoon />;
 }
 
@@ -424,6 +431,37 @@ function App() {
             <ComingSoonForTenants blocked={['empresarial-cicero-dias']}>
               <Cadastros shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
+          } />
+
+          {/* ===== HÍBRIDO: BMS / SCA / CFTV ===== */}
+          <Route path="bms-sca-cftv/preventivas/dashboard" element={
+            <ActivePreventivasBMSSCACFTVRoute>
+              <DashboardPreventivasHibrido user={user} shoppingsMetadata={shoppingsMetadata} />
+            </ActivePreventivasBMSSCACFTVRoute>
+          } />
+          <Route path="bms-sca-cftv/preventivas/area-comum" element={
+            <ActivePreventivasBMSSCACFTVRoute>
+              <PreventivasAreaComum user={user} shoppingsMetadata={shoppingsMetadata} sistema="bms-sca-cftv" />
+            </ActivePreventivasBMSSCACFTVRoute>
+          } />
+          <Route path="bms-sca-cftv/corretivas" element={
+            <ActivePreventivasBMSSCACFTVRoute>
+              <ActiveCorretivasRoute>
+                <CorretivasOcorrencias user={user} shoppingsMetadata={shoppingsMetadata} />
+              </ActiveCorretivasRoute>
+            </ActivePreventivasBMSSCACFTVRoute>
+          } />
+          <Route path="bms-sca-cftv/relatorios" element={
+            <ActivePreventivasBMSSCACFTVRoute>
+              <ActiveReportsRoute>
+                <Relatorios shoppingsMetadata={shoppingsMetadata} />
+              </ActiveReportsRoute>
+            </ActivePreventivasBMSSCACFTVRoute>
+          } />
+          <Route path="bms-sca-cftv/cadastros" element={
+            <ActivePreventivasBMSSCACFTVRoute>
+              <Cadastros shoppingsMetadata={shoppingsMetadata} />
+            </ActivePreventivasBMSSCACFTVRoute>
           } />
         </Route>
       </Routes>

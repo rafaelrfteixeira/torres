@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import {
   Search, AlertTriangle, Clock, ChevronDown, ChevronUp,
-  Loader2, Wrench, MapPin, Hash, Flame, Cpu, RefreshCw, Shield, Video
+  Loader2, Wrench, MapPin, Hash, Flame, Cpu, RefreshCw, Shield, Video, Layers
 } from 'lucide-react';
 import InspecaoFormModal from '../components/InspecaoFormModal';
 import { syncManager } from '../services/syncManager';
@@ -30,15 +30,21 @@ const MESES_NOMES = [
 export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sistema: propSistema }) {
   const { tenant } = useParams();
   const location = useLocation();
-  const sistema = propSistema || (location.pathname.includes('/bms/') ? 'bms' : (location.pathname.includes('/sca/') ? 'sca' : (location.pathname.includes('/cftv/') ? 'cftv' : 'sdai')));
+  const sistema = propSistema || (
+    location.pathname.includes('/bms-sca-cftv/')
+      ? 'bms-sca-cftv'
+      : (location.pathname.includes('/bms/') ? 'bms' : (location.pathname.includes('/sca/') ? 'sca' : (location.pathname.includes('/cftv/') ? 'cftv' : 'sdai')))
+  );
   const isBMS = sistema === 'bms';
   const isSCA = sistema === 'sca';
   const isCFTV = sistema === 'cftv';
+  const isHibrido = sistema === 'bms-sca-cftv';
 
   const [dispositivos, setDispositivos] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filtroSistema, setFiltroSistema] = useState('todos');
   const [selectedDispositivo, setSelectedDispositivo] = useState(null);
   const [expandAtrasados, setExpandAtrasados] = useState(true);
   const [expandMesAtual, setExpandMesAtual] = useState(true);
@@ -89,11 +95,16 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
     fetchDispositivos(false);
   }, [tenant, sistema]);
 
-  // Filtrar por busca de texto
+  // Filtrar por sistema (híbrido) e busca de texto
   const dispositivosFiltrados = useMemo(() => {
-    if (!searchTerm.trim()) return dispositivos;
+    let lista = dispositivos;
+    if (isHibrido && filtroSistema !== 'todos') {
+      const f = filtroSistema.toLowerCase();
+      lista = lista.filter((d) => (d.tipo || '').toLowerCase().includes(f));
+    }
+    if (!searchTerm.trim()) return lista;
     const term = searchTerm.toLowerCase();
-    return dispositivos.filter(
+    return lista.filter(
       (d) =>
         (d.descricao || '').toLowerCase().includes(term) ||
         (d.tag || '').toLowerCase().includes(term) ||
@@ -102,7 +113,7 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
         (d.tipo || '').toLowerCase().includes(term) ||
         (d.laco || '').toLowerCase().includes(term)
     );
-  }, [dispositivos, searchTerm]);
+  }, [dispositivos, searchTerm, isHibrido, filtroSistema]);
 
   // Separar em categorias
   const atrasados = useMemo(
@@ -188,8 +199,12 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-800 flex items-center gap-2">
-            <Wrench size={24} className={isSCA ? "text-emerald-600" : (isBMS || isCFTV ? "text-blue-600" : "text-red-600")} />
-            Preventivas Área Comum {isCFTV ? '— CFTV' : (isSCA ? '— Controle de Acesso (SCA)' : (isBMS ? '— Automação BMS' : '— SDAI'))}
+            {isHibrido ? (
+              <Layers size={24} className="text-blue-600" />
+            ) : (
+              <Wrench size={24} className={isSCA ? "text-emerald-600" : (isBMS || isCFTV ? "text-blue-600" : "text-red-600")} />
+            )}
+            Preventivas Área Comum {isHibrido ? '— BMS / SCA / CFTV' : (isCFTV ? '— CFTV' : (isSCA ? '— Controle de Acesso (SCA)' : (isBMS ? '— Automação BMS' : '— SDAI')))}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
             Painel operacional — {mesAtualNome} {anoAtual}
@@ -225,10 +240,37 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
           label={`Mês Atual (${mesAtualNome.substring(0, 3)})`}
           value={totalPendentes}
           icon={Wrench}
-          color={isSCA ? "from-emerald-700 to-teal-800" : (isBMS ? "from-blue-600 to-indigo-800" : "from-emerald-600 to-emerald-800")}
+          color={isSCA ? "from-emerald-700 to-teal-800" : (isBMS || isHibrido ? "from-blue-600 to-indigo-800" : "from-emerald-600 to-emerald-800")}
           className="col-span-2 sm:col-span-1"
         />
       </div>
+
+      {/* ============================================ */}
+      {/* FILTRO DE SISTEMA (MODO HÍBRIDO)             */}
+      {/* ============================================ */}
+      {isHibrido && (
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: 'todos', label: 'Todos os Sistemas' },
+            { id: 'bms', label: 'BMS' },
+            { id: 'sca', label: 'SCA' },
+            { id: 'cftv', label: 'CFTV' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setFiltroSistema(opt.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                filtroSistema === opt.id
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* ============================================ */}
       {/* FILTRO DE BUSCA                              */}
@@ -239,11 +281,11 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder={isCFTV || isSCA ? "Buscar por TAG, localização, pavimento ou tipo..." : (isBMS ? "Buscar por TAG, painel, pavimento ou tipo..." : "Buscar por descrição, pavimento, tipo ou laço...")}
+          placeholder={isHibrido ? "Buscar por TAG, localização, pavimento ou sistema (BMS, SCA, CFTV)..." : (isCFTV || isSCA ? "Buscar por TAG, localização, pavimento ou tipo..." : (isBMS ? "Buscar por TAG, painel, pavimento ou tipo..." : "Buscar por descrição, pavimento, tipo ou laço..."))}
           className={`w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm outline-none placeholder:text-slate-400 shadow-sm transition-all ${
             isSCA
               ? 'focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500'
-              : isBMS
+              : isBMS || isHibrido
                 ? 'focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
                 : 'focus:border-red-500 focus:ring-1 focus:ring-red-500'
           }`}
@@ -314,6 +356,7 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
                   isBMS={isBMS}
                   isSCA={isSCA}
                   isCFTV={isCFTV}
+                  isHibrido={isHibrido}
                   onClick={() => setSelectedDispositivo(d)}
                 />
               ))}
@@ -366,6 +409,7 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
                   isBMS={isBMS}
                   isSCA={isSCA}
                   isCFTV={isCFTV}
+                  isHibrido={isHibrido}
                   onClick={() => setSelectedDispositivo(d)}
                 />
               ))}
@@ -377,7 +421,7 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
       {/* ============================================ */}
       {/* BUSCA SEM RESULTADOS                         */}
       {/* ============================================ */}
-      {searchTerm && dispositivosFiltrados.length === 0 && (
+      {(searchTerm || (isHibrido && filtroSistema !== 'todos')) && dispositivosFiltrados.length === 0 && (
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-8 text-center">
           <Search size={32} className="text-slate-300 mx-auto mb-3" />
           <p className="text-sm text-slate-500">
@@ -432,11 +476,36 @@ function KpiCard({ label, value, icon: Icon, color, pulse = false, className = '
 /**
  * DispositivoCard — Card individual de dispositivo na lista
  */
-function DispositivoCard({ dispositivo, variant, isBMS = false, isSCA = false, isCFTV = false, onClick }) {
+function DispositivoCard({ dispositivo, variant, isBMS = false, isSCA = false, isCFTV = false, isHibrido = false, onClick }) {
   const isAtrasado = variant === 'atrasado';
+  const tipoLower = (dispositivo.tipo || '').toLowerCase();
+  const cardIsCFTV = isCFTV || (isHibrido && (tipoLower.includes('cftv') || tipoLower.includes('câmera') || tipoLower.includes('camera')));
+  const cardIsSCA = isSCA || (isHibrido && (tipoLower.includes('sca') || tipoLower.includes('acesso')));
+  const cardIsBMS = isBMS || (isHibrido && !cardIsCFTV && !cardIsSCA);
 
-  // Identificação do dispositivo: se for BMS, SCA ou CFTV, mostra TAG + Descrição em texto uniforme
+  // Identificação do dispositivo:
+  // - Híbrido (BMS/SCA/CFTV): TAG completa (TAG - Descrição - Pavimento, ex: 1 - D3 - Elevador 03)
+  // - BMS/SCA/CFTV isolados: TAG - Descrição
+  // - SDAI: Descrição
   const getTituloCard = () => {
+    if (isHibrido) {
+      const tag = (dispositivo.rawTag || dispositivo.tag || '').trim();
+      const desc = (dispositivo.descricao || '').trim();
+      const pav = (dispositivo.pavimento || '').trim();
+      const isValidTag = tag && tag !== 'TAG-N/A' && !tag.startsWith('TAG-');
+      const parts = [];
+      const pushUnique = (val) => {
+        if (!val) return;
+        const lower = val.toLowerCase();
+        if (!parts.some((p) => p.toLowerCase() === lower)) {
+          parts.push(val);
+        }
+      };
+      if (isValidTag) pushUnique(tag);
+      pushUnique(desc);
+      if (pav && pav !== 'Área Comum') pushUnique(pav);
+      return parts.length > 0 ? parts.join(' - ') : 'Dispositivo';
+    }
     if (isBMS || isSCA || isCFTV) {
       const tag = (dispositivo.rawTag || dispositivo.tag || '').trim();
       const desc = (dispositivo.descricao || '').trim();
@@ -491,8 +560,16 @@ function DispositivoCard({ dispositivo, variant, isBMS = false, isSCA = false, i
               </span>
             )}
             {dispositivo.tipo && (
-              <span className="flex items-center gap-1">
-                {isCFTV ? <Video size={12} className="text-slate-400" /> : (isSCA ? <Shield size={12} className="text-slate-400" /> : (isBMS ? <Cpu size={12} className="text-slate-400" /> : <Flame size={12} className="text-slate-400" />))}
+              <span className={`flex items-center gap-1 ${
+                isHibrido
+                  ? (cardIsCFTV
+                    ? 'px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold'
+                    : (cardIsSCA
+                      ? 'px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold'
+                      : 'px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold'))
+                  : ''
+              }`}>
+                {cardIsCFTV ? <Video size={12} className={isHibrido ? "text-indigo-600" : "text-slate-400"} /> : (cardIsSCA ? <Shield size={12} className={isHibrido ? "text-emerald-600" : "text-slate-400"} /> : (cardIsBMS ? <Cpu size={12} className={isHibrido ? "text-blue-600" : "text-slate-400"} /> : <Flame size={12} className="text-slate-400" />))}
                 {dispositivo.tipo}
               </span>
             )}

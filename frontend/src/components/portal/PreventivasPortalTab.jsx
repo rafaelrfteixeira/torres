@@ -72,6 +72,16 @@ const SYSTEM_META = {
       'Conferência de alimentação PoE e conectividade de rede',
     ],
   },
+  'bms-sca-cftv': {
+    label: 'BMS / SCA / CFTV',
+    filterTitle: 'Filtros Avançados de Cronograma BMS / SCA / CFTV',
+    emptyChecklistNote: [
+      'Inspeção visual e integridade física de controladores, leitoras, fechaduras e câmeras',
+      'Verificação de comunicação de rede, sinais no supervisório e gravação NVR/VMS',
+      'Testes funcionais de comandos, liberação de acesso e captura de vídeo',
+      'Reaperto de bornes, conferência de alimentação e etiquetas de identificação',
+    ],
+  },
 };
 
 function normalizarTexto(txt) {
@@ -506,9 +516,22 @@ export default function PreventivasPortalTab({
                     ativo.tag !== ativo.descricao &&
                     !ativo.tag.startsWith('TAG-N/A') &&
                     !ativo.tag.startsWith('TAG-');
-                  const titleText = hasValidTag
+                  let titleText = hasValidTag
                     ? `${ativo.tag} - ${ativo.descricao}`
                     : ativo.descricao || ativo.tag;
+                  if (system === 'bms-sca-cftv') {
+                    const parts = [];
+                    const pushUnique = (val) => {
+                      const v = String(val || '').trim();
+                      if (!v) return;
+                      if (!parts.some((p) => p.toLowerCase() === v.toLowerCase())) parts.push(v);
+                    };
+                    const baseTag = (ativo.rawTag || ativo.tag || '').trim();
+                    if (baseTag && baseTag !== 'TAG-N/A' && !baseTag.startsWith('TAG-')) pushUnique(baseTag);
+                    pushUnique(ativo.descricao);
+                    if (ativo.pavimento && ativo.pavimento !== 'Área Comum') pushUnique(ativo.pavimento);
+                    if (parts.length > 0) titleText = parts.join(' - ');
+                  }
 
                   return (
                     <tr

@@ -1188,6 +1188,11 @@ function buildDynamicSubtitle(tenantConfig, categoriesFound, tenantName) {
   // Também verificar tenantConfig para sistemas implantados
   if (tenantConfig.listaSDAI) catSet.add('SDAI');
   if (tenantConfig.listaBMS) catSet.add('BMS');
+  if (tenantConfig.excelPreventivasBmsScaCftvUrl) {
+    catSet.add('BMS');
+    catSet.add('SCA');
+    catSet.add('CFTV');
+  }
 
   const names = [];
   if (catSet.has('SDAI')) names.push('Sistemas de Detecção, Alarme de Incêndio (SDAI)');
@@ -1328,29 +1333,32 @@ async function generateMonthlyCorretivasReport(graphClient, accessToken, tenantC
 
   // Filtro opcional por sistema se fornecido
   const isGeral = !sistemaFiltro || sistemaFiltro.toLowerCase() === 'todos' || sistemaFiltro.toLowerCase() === 'geral';
+  const sUpper = isGeral ? '' : sistemaFiltro.toUpperCase().trim();
+  const isHibridoFiltro = sUpper === 'BMS-SCA-CFTV' || sUpper === 'BMS / SCA / CFTV';
+  const sistemaDisplay = isHibridoFiltro ? 'BMS / SCA / CFTV' : sUpper;
+
   if (!isGeral) {
-    const sUpper = sistemaFiltro.toUpperCase().trim();
     filtered = filtered.filter((item) => {
       const cat = String(item.categoria || '').toUpperCase();
       const rawCat = String(item.rawCategory || '').toUpperCase();
+      const matchesBms = cat === 'BMS' || rawCat.includes('BMS') || rawCat.includes('AUTOMAÇÃO') || rawCat.includes('AUTOMACAO');
+      const matchesSca = cat === 'SCA' || rawCat.includes('SCA') || rawCat.includes('ACESSO');
+      const matchesCftv = cat === 'CFTV' || rawCat.includes('CFTV') || rawCat.includes('CAMERA') || rawCat.includes('CÂMERA');
+      if (isHibridoFiltro) {
+        return matchesBms || matchesSca || matchesCftv;
+      }
       if (sUpper === 'SDAI') {
         return cat === 'SDAI' || rawCat.includes('SDAI') || rawCat.includes('INCÊNDIO') || rawCat.includes('INCENDIO') || rawCat.includes('DETECÇÃO') || rawCat.includes('DETECCAO');
       }
-      if (sUpper === 'BMS') {
-        return cat === 'BMS' || rawCat.includes('BMS') || rawCat.includes('AUTOMAÇÃO') || rawCat.includes('AUTOMACAO');
-      }
-      if (sUpper === 'SCA') {
-        return cat === 'SCA' || rawCat.includes('SCA') || rawCat.includes('ACESSO');
-      }
-      if (sUpper === 'CFTV') {
-        return cat === 'CFTV' || rawCat.includes('CFTV') || rawCat.includes('CAMERA') || rawCat.includes('CÂMERA');
-      }
+      if (sUpper === 'BMS') return matchesBms;
+      if (sUpper === 'SCA') return matchesSca;
+      if (sUpper === 'CFTV') return matchesCftv;
       return cat.includes(sUpper) || rawCat.includes(sUpper);
     });
   }
 
-  const escopoBadgeText = isGeral ? 'Geral • Todos os Sistemas' : `Sistema: ${sistemaFiltro.toUpperCase()}`;
-  const escopoLabel = isGeral ? 'Geral' : sistemaFiltro.toUpperCase();
+  const escopoBadgeText = isGeral ? 'Geral • Todos os Sistemas' : `Sistema: ${sistemaDisplay}`;
+  const escopoLabel = isGeral ? 'Geral' : sistemaDisplay;
 
   // Ordenação cronológica decrescente (mais recentes primeiro)
   filtered.sort((a, b) => b.timestamp - a.timestamp);
@@ -1549,7 +1557,7 @@ async function generateMonthlyCorretivasReport(graphClient, accessToken, tenantC
   }).join('') : `
     <tr>
       <td colspan="8" class="empty-table-state">
-        Nenhuma ordem de serviço corretiva registrada para a competência selecionada (${nomeMesStr} / ${ano})${!isGeral ? ` no sistema ${sistemaFiltro.toUpperCase()}` : ''}.
+        Nenhuma ordem de serviço corretiva registrada para a competência selecionada (${nomeMesStr} / ${ano})${!isGeral ? ` no sistema ${sistemaDisplay}` : ''}.
       </td>
     </tr>
   `;
@@ -2169,7 +2177,7 @@ async function generateMonthlyCorretivasReport(graphClient, accessToken, tenantC
           <div class="header-competence-row">
             <span class="competence-badge">Competência: ${nomeMesStr} / ${ano}</span>
             <span class="competence-badge" style="background: ${isGeral ? '#e0e7ff' : '#ecfdf5'}; color: ${isGeral ? '#4338ca' : '#047857'}; border: 1px solid ${isGeral ? '#c7d2fe' : '#a7f3d0'};">${escopoBadgeText}</span>
-            <span class="emitido-em">${isGeral ? 'Painel Consolidado de Engenharia' : `Painel Especializado • ${sistemaFiltro.toUpperCase()}`}</span>
+            <span class="emitido-em">${isGeral ? 'Painel Consolidado de Engenharia' : `Painel Especializado • ${sistemaDisplay}`}</span>
           </div>
         </div>
 

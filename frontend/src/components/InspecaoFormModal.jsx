@@ -211,11 +211,50 @@ function compressImage(file, maxWidth = 800, quality = 0.5) {
   });
 }
 
+function formatHybridLocalizacao(disp) {
+  if (!disp) return '';
+  const desc = (disp.descricao || '').trim();
+  const pav = (disp.pavimento || '').trim();
+
+  const parts = [];
+  const pushUnique = (val) => {
+    if (!val) return;
+    const lower = val.toLowerCase();
+    if (!parts.some((p) => p.toLowerCase() === lower)) {
+      parts.push(val);
+    }
+  };
+
+  pushUnique(desc);
+  if (pav && pav !== 'Área Comum') {
+    pushUnique(pav);
+  }
+
+  return parts.join(' - ');
+}
+
+// Resolve o sistema específico de um dispositivo (suporta o módulo híbrido BMS / SCA / CFTV)
+function resolveDeviceSystem(tipo, descricao, sistema) {
+  const s = String(sistema || 'sdai').toLowerCase();
+  if (s !== 'bms-sca-cftv') return s;
+
+  const t = String(tipo || '').toLowerCase();
+  const d = String(descricao || '').toLowerCase();
+  if (t.includes('cftv') || t.includes('câmera') || t.includes('camera') || (!t && (d.includes('cftv') || d.includes('câmera') || d.includes('camera')))) {
+    return 'cftv';
+  }
+  if (t.includes('sca') || t.includes('controle de acesso') || t.includes('acesso') || t.includes('catraca') || t.includes('leitora') || (!t && (d.includes('sca') || d.includes('acesso') || d.includes('catraca')))) {
+    return 'sca';
+  }
+  return 'bms';
+}
+
 // Detecta tipo de checklist com base no campo "Tipo", "Descrição", "Sistema" e "Tenant"
 function resolveChecklist(tipo, descricao, sistema, tenant) {
-  const isBMS = String(sistema || '').toLowerCase() === 'bms';
-  const isSCA = String(sistema || '').toLowerCase() === 'sca';
-  const isCFTV = String(sistema || '').toLowerCase() === 'cftv';
+  const effectiveSistema = resolveDeviceSystem(tipo, descricao, sistema);
+  const isBMS = effectiveSistema === 'bms';
+  const isSCA = effectiveSistema === 'sca';
+  const isCFTV = effectiveSistema === 'cftv';
   const t = String(tipo || '').toLowerCase();
   const d = String(descricao || '').toLowerCase();
   const isRioMarRecife = tenant === 'riomar-recife';
@@ -224,6 +263,7 @@ function resolveChecklist(tipo, descricao, sistema, tenant) {
   const isShoppingGuararapes = tenant === 'shopping-guararapes';
   const isSalvadorNorte = tenant === 'salvador-norte';
   const isEcourbis = tenant === 'ecourbis';
+  const isEmpresarialCiceroDias = tenant === 'empresarial-cicero-dias';
 
   if (isCFTV) {
     return {
@@ -242,7 +282,7 @@ function resolveChecklist(tipo, descricao, sistema, tenant) {
   }
 
   if (isBMS) {
-    if (isRioMarRecife || isRioMarAracaju || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis) {
+    if (isRioMarRecife || isRioMarAracaju || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isEmpresarialCiceroDias) {
       return {
         label: tipo || 'Controlador / Painel BMS',
         items: CHECKLISTS['Painel de Automação / Controlador BMS'],
@@ -321,9 +361,11 @@ export default function InspecaoFormModal({ dispositivo, user, currentShopping, 
   const modalRef = useRef(null);
   const [isLoading, setIsLoading] = useState(false);
   const [submitStatus, setSubmitStatus] = useState(null);
-  const isBMS = String(sistema || '').toLowerCase() === 'bms';
-  const isSCA = String(sistema || '').toLowerCase() === 'sca';
-  const isCFTV = String(sistema || '').toLowerCase() === 'cftv';
+  const isHibrido = String(sistema || '').toLowerCase() === 'bms-sca-cftv';
+  const effectiveSistema = resolveDeviceSystem(dispositivo?.tipo, dispositivo?.descricao, sistema);
+  const isBMS = effectiveSistema === 'bms';
+  const isSCA = effectiveSistema === 'sca';
+  const isCFTV = effectiveSistema === 'cftv';
 
   // Form state
   const [dataExecucao, setDataExecucao] = useState(getTodayDateString());
@@ -515,7 +557,7 @@ export default function InspecaoFormModal({ dispositivo, user, currentShopping, 
       ? 'Sem Acesso'
       : (temFalhaChecklist ? 'Com Defeito' : 'Funcionando');
 
-    // Extrai o endereço específico do detector (ex: L7D31, L8D267, L3M168) ou TAG BMS
+    // Extrai o endereço específico do detector (ex: L7D31, L8D267, L3M168) ou TAG BMS / Híbrido
     const resolveTag = (disp) => {
       if (disp?.rawTag) return disp.rawTag;
       if (disp?.tag && disp.tag !== 'TAG-N/A') return disp.tag;
@@ -530,13 +572,18 @@ export default function InspecaoFormModal({ dispositivo, user, currentShopping, 
       return desc || 'TAG-N/A';
     };
 
+    const resolvedLocalizacao = isHibrido
+      ? formatHybridLocalizacao(dispositivo)
+      : (dispositivo?.descricao || '');
+
     // Payload
     const payload = {
       tenant,
-      sistema: isCFTV ? 'cftv' : (isSCA ? 'sca' : (isBMS ? 'bms' : 'sdai')),
+      sistema: isHibrido ? 'bms-sca-cftv' : (isCFTV ? 'cftv' : (isSCA ? 'sca' : (isBMS ? 'bms' : 'sdai'))),
+      sistemaDispositivo: effectiveSistema,
       tag: resolveTag(dispositivo),
-      localizacao: dispositivo?.descricao || '',
-      descricao: dispositivo?.descricao || '',
+      localizacao: resolvedLocalizacao,
+      descricao: resolvedLocalizacao,
       pavimento: dispositivo?.pavimento || '',
       tipoDispositivo: tipoLabel,
       dataExecucao,
@@ -568,7 +615,7 @@ export default function InspecaoFormModal({ dispositivo, user, currentShopping, 
         url: `${API_URL}/preventivas/salvar`,
         method: 'POST',
         payload,
-        description: `Preventiva [${(sistema || 'sdai').toUpperCase()}]: ${tipoLabel} ${resolveTag(dispositivo)} (${dispositivo.descricao || ''})`,
+        description: `Preventiva [${(isHibrido ? effectiveSistema : (sistema || 'sdai')).toUpperCase()}]: ${tipoLabel} ${resolveTag(dispositivo)} (${dispositivo.descricao || ''})`,
         tenant,
         type: 'preventiva',
       });
@@ -632,7 +679,7 @@ export default function InspecaoFormModal({ dispositivo, user, currentShopping, 
         <div className={`bg-gradient-to-r ${
           isSCA
             ? 'from-emerald-800 via-green-800 to-teal-800'
-            : isBMS
+            : (isBMS || isCFTV)
               ? 'from-slate-900 via-blue-900 to-indigo-900'
               : 'from-red-800 to-red-600'
         } px-4 sm:px-6 py-4 text-white`}>
@@ -727,7 +774,7 @@ export default function InspecaoFormModal({ dispositivo, user, currentShopping, 
                 <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Localização / Descrição</label>
                 <input
                   type="text"
-                  value={dispositivo.descricao || ''}
+                  value={isHibrido ? formatHybridLocalizacao(dispositivo) : (dispositivo.descricao || '')}
                   readOnly
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-100 text-slate-600"
                 />

@@ -18,6 +18,7 @@ export default function Cadastros({ shoppingsMetadata = [] }) {
   const isBMS = sistema === 'bms';
   const isSCA = sistema === 'sca';
   const isCFTV = sistema === 'cftv';
+  const isHibrido = sistema === 'bms-sca-cftv';
 
   const currentShopping = shoppingsMetadata.find((s) => s.id === tenant) || {
     id: tenant,
@@ -27,17 +28,20 @@ export default function Cadastros({ shoppingsMetadata = [] }) {
     excelPreventivasBmsUrl: '',
     excelPreventivasScaUrl: '',
     excelPreventivasCftvUrl: '',
+    excelPreventivasBmsScaCftvUrl: '',
     listaHistoricoPreventivas: null,
     listaHistoricoPreventivasBms: null,
     listaHistoricoPreventivasSca: null,
     listaHistoricoPreventivasCftv: null,
+    listaHistoricoPreventivasBmsScaCftv: null,
     listaCorretivas: null,
     listaCorretivasBms: null,
     listaCorretivasSca: null,
     listaCorretivasCftv: null,
+    listaCorretivasBmsScaCftv: null,
   };
 
-  const sistemaLabel = (sistema || '').toUpperCase();
+  const sistemaLabel = isHibrido ? 'BMS / SCA / CFTV' : (sistema || '').toUpperCase();
 
   // Configuração dos links de planilhas por sistema
   // Estrutura extensível: cada sistema pode ter múltiplos links
@@ -60,26 +64,30 @@ export default function Cadastros({ shoppingsMetadata = [] }) {
       });
     }
 
-    // Link da Matriz Mestra de Preventivas (SDAI, BMS, SCA e CFTV)
-    const matrizMestraUrl = isCFTV
-      ? currentShopping.excelPreventivasCftvUrl
-      : (isSCA
-        ? currentShopping.excelPreventivasScaUrl
-        : (isBMS
-          ? (currentShopping.excelPreventivasBmsUrl || currentShopping.excelPreventivasUrl)
-          : currentShopping.excelPreventivasUrl));
+    // Link da Matriz Mestra de Preventivas (SDAI, BMS, SCA, CFTV e Híbrido)
+    const matrizMestraUrl = isHibrido
+      ? currentShopping.excelPreventivasBmsScaCftvUrl
+      : (isCFTV
+        ? currentShopping.excelPreventivasCftvUrl
+        : (isSCA
+          ? currentShopping.excelPreventivasScaUrl
+          : (isBMS
+            ? (currentShopping.excelPreventivasBmsUrl || currentShopping.excelPreventivasUrl)
+            : currentShopping.excelPreventivasUrl)));
 
     if (matrizMestraUrl) {
       links.push({
         id: 'excel-preventivas',
         title: 'Matriz Mestra de Preventivas',
-        subtitle: isCFTV
-          ? 'Planilha de cronograma e matriz de preventiva CFTV'
-          : (isSCA
-            ? 'Planilha de cronograma e matriz de preventiva SCA'
-            : (isBMS
-              ? 'Planilha de cronograma e matriz de preventiva BMS'
-              : 'Planilha de cronograma e matriz de manutenção preventiva')),
+        subtitle: isHibrido
+          ? 'Planilha de cronograma e matriz de preventiva BMS / SCA / CFTV'
+          : (isCFTV
+            ? 'Planilha de cronograma e matriz de preventiva CFTV'
+            : (isSCA
+              ? 'Planilha de cronograma e matriz de preventiva SCA'
+              : (isBMS
+                ? 'Planilha de cronograma e matriz de preventiva BMS'
+                : 'Planilha de cronograma e matriz de manutenção preventiva'))),
         url: matrizMestraUrl,
         icon: (
           <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -125,22 +133,26 @@ export default function Cadastros({ shoppingsMetadata = [] }) {
     }
 
     // Lista de Corretivas no SharePoint
-    const corretivasList = isCFTV
-      ? (currentShopping.listaCorretivasCftv || currentShopping.listaCorretivas)
-      : (isSCA
-        ? (currentShopping.listaCorretivasSca || currentShopping.listaCorretivas)
-        : (isBMS
-          ? (currentShopping.listaCorretivasBms || currentShopping.listaCorretivas)
-          : currentShopping.listaCorretivas));
+    const corretivasList = isHibrido
+      ? (currentShopping.listaCorretivasBmsScaCftv || currentShopping.listaCorretivas)
+      : (isCFTV
+        ? (currentShopping.listaCorretivasCftv || currentShopping.listaCorretivas)
+        : (isSCA
+          ? (currentShopping.listaCorretivasSca || currentShopping.listaCorretivas)
+          : (isBMS
+            ? (currentShopping.listaCorretivasBms || currentShopping.listaCorretivas)
+            : currentShopping.listaCorretivas)));
 
     if (corretivasList) {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
-      const corretivasParam = isCFTV && currentShopping.listaCorretivasCftv
-        ? 'listaCorretivasCftv'
-        : (isSCA && currentShopping.listaCorretivasSca
-          ? 'listaCorretivasSca'
-          : (isBMS && currentShopping.listaCorretivasBms ? 'listaCorretivasBms' : 'listaCorretivas'));
-      const sistemaQueryCorr = isCFTV ? '&sistema=cftv' : (isSCA ? '&sistema=sca' : (isBMS ? '&sistema=bms' : ''));
+      const corretivasParam = isHibrido && currentShopping.listaCorretivasBmsScaCftv
+        ? 'listaCorretivasBmsScaCftv'
+        : (isCFTV && currentShopping.listaCorretivasCftv
+          ? 'listaCorretivasCftv'
+          : (isSCA && currentShopping.listaCorretivasSca
+            ? 'listaCorretivasSca'
+            : (isBMS && currentShopping.listaCorretivasBms ? 'listaCorretivasBms' : 'listaCorretivas')));
+      const sistemaQueryCorr = isHibrido ? '&sistema=bms-sca-cftv' : (isCFTV ? '&sistema=cftv' : (isSCA ? '&sistema=sca' : (isBMS ? '&sistema=bms' : '')));
       links.push({
         id: 'sharepoint-corretivas',
         title: 'Lista de Corretivas / Ocorrências',
@@ -156,34 +168,40 @@ export default function Cadastros({ shoppingsMetadata = [] }) {
     }
 
     // Lista de Histórico de Preventivas no SharePoint
-    const historicoList = isCFTV
-      ? currentShopping.listaHistoricoPreventivasCftv
-      : (isSCA
-        ? currentShopping.listaHistoricoPreventivasSca
-        : (isBMS
-          ? (currentShopping.listaHistoricoPreventivasBms || currentShopping.listaHistoricoPreventivas)
-          : currentShopping.listaHistoricoPreventivas));
+    const historicoList = isHibrido
+      ? currentShopping.listaHistoricoPreventivasBmsScaCftv
+      : (isCFTV
+        ? currentShopping.listaHistoricoPreventivasCftv
+        : (isSCA
+          ? currentShopping.listaHistoricoPreventivasSca
+          : (isBMS
+            ? (currentShopping.listaHistoricoPreventivasBms || currentShopping.listaHistoricoPreventivas)
+            : currentShopping.listaHistoricoPreventivas)));
 
     if (historicoList) {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
-      const historicoParam = isCFTV && currentShopping.listaHistoricoPreventivasCftv
-        ? 'listaHistoricoPreventivasCftv'
-        : (isSCA && currentShopping.listaHistoricoPreventivasSca
-          ? 'listaHistoricoPreventivasSca'
-          : (isBMS && currentShopping.listaHistoricoPreventivasBms
-            ? 'listaHistoricoPreventivasBms'
-            : 'listaHistoricoPreventivas'));
-      const sistemaQuery = isCFTV ? '&sistema=cftv' : (isSCA ? '&sistema=sca' : (isBMS ? '&sistema=bms' : ''));
+      const historicoParam = isHibrido && currentShopping.listaHistoricoPreventivasBmsScaCftv
+        ? 'listaHistoricoPreventivasBmsScaCftv'
+        : (isCFTV && currentShopping.listaHistoricoPreventivasCftv
+          ? 'listaHistoricoPreventivasCftv'
+          : (isSCA && currentShopping.listaHistoricoPreventivasSca
+            ? 'listaHistoricoPreventivasSca'
+            : (isBMS && currentShopping.listaHistoricoPreventivasBms
+              ? 'listaHistoricoPreventivasBms'
+              : 'listaHistoricoPreventivas')));
+      const sistemaQuery = isHibrido ? '&sistema=bms-sca-cftv' : (isCFTV ? '&sistema=cftv' : (isSCA ? '&sistema=sca' : (isBMS ? '&sistema=bms' : '')));
       links.push({
         id: 'sharepoint-preventivas',
         title: 'Histórico de Preventivas Realizadas',
-        subtitle: isCFTV
-          ? 'Registro e banco de vistorias CFTV no SharePoint'
-          : (isSCA
-            ? 'Registro e banco de vistorias SCA no SharePoint'
-            : (isBMS
-              ? 'Registro e banco de vistorias BMS no SharePoint'
-              : 'Registro e banco de vistorias no SharePoint')),
+        subtitle: isHibrido
+          ? 'Registro e banco de vistorias BMS / SCA / CFTV no SharePoint'
+          : (isCFTV
+            ? 'Registro e banco de vistorias CFTV no SharePoint'
+            : (isSCA
+              ? 'Registro e banco de vistorias SCA no SharePoint'
+              : (isBMS
+                ? 'Registro e banco de vistorias BMS no SharePoint'
+                : 'Registro e banco de vistorias no SharePoint'))),
         url: `${API_URL}/preventivas/go-to-list?list=${historicoParam}&tenant=${tenant}${sistemaQuery}`,
         icon: (
           <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

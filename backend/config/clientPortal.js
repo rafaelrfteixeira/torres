@@ -41,6 +41,13 @@ const MODULE_DEFINITIONS = [
     isEnabled: (t) => Boolean(t.excelPreventivasCftvUrl),
   },
   {
+    id: 'preventivas-bms-sca-cftv',
+    label: 'Preventivas BMS / SCA / CFTV',
+    category: 'preventivas',
+    system: 'bms-sca-cftv',
+    isEnabled: (t) => Boolean(t.excelPreventivasBmsScaCftvUrl),
+  },
+  {
     id: 'lojas-sdai',
     label: 'Vistoria de Lojas (SDAI)',
     category: 'lojas',
@@ -64,7 +71,8 @@ const MODULE_DEFINITIONS = [
         t.listaCorretivas ||
           t.listaCorretivasBms ||
           t.listaCorretivasSca ||
-          t.listaCorretivasCftv
+          t.listaCorretivasCftv ||
+          t.listaCorretivasBmsScaCftv
       ),
   },
 ];
