@@ -29,7 +29,9 @@ const MESES = [
   { value: 12, label: 'Dezembro' },
 ];
 
-const ANOS = [2024, 2025, 2026, 2027];
+const ANO_INICIAL = 2024;
+const ANO_MAX = new Date().getFullYear() + 1;
+const ANOS = Array.from({ length: Math.max(2027, ANO_MAX) - ANO_INICIAL + 1 }, (_, i) => ANO_INICIAL + i);
 
 export default function Relatorios({ shoppingsMetadata = [] }) {
   const { tenant } = useParams();

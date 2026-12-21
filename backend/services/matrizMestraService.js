@@ -90,10 +90,67 @@ function parseMesNumero(mesTexto) {
 }
 
 /**
- * Parseia o buffer Excel da Matriz Mestra.
- * Colunas esperadas: Pavimento, Laço, Tipo, Descrição, Mês Manutenção, Realizado 2026
+ * Localiza a coluna de check "Realizado <ano>" no cabeçalho da Matriz Mestra.
+ * Evita fazer fallback para outro ano explícito (ex.: não usar 2026 quando pedir 2027).
  */
-function parseMatrizMestra(buffer) {
+function findRealizadoColumnIndex(header, anoAlvo) {
+  const anoStr = String(anoAlvo);
+
+  let idx = header.findIndex(
+    (h) => h === `realizado ${anoStr}` || h === `realizado_${anoStr}` || h === `realizado-${anoStr}` || h === anoStr
+  );
+  if (idx !== -1) return idx;
+
+  idx = header.findIndex((h) => h.includes('realizado') && h.includes(anoStr));
+  if (idx !== -1) return idx;
+
+  idx = header.findIndex(
+    (h) => (h.includes('status') || h.includes('check') || h.includes('executado')) && h.includes(anoStr)
+  );
+  if (idx !== -1) return idx;
+
+  // Fallback apenas para planilhas sem ano explícito em nenhuma coluna de status/realizado
+  const hasAnyExplicitYear = header.some(
+    (h) => (h.includes('realizado') || h.includes('status') || h.includes('check') || h.includes('executado')) && /\b20\d{2}\b/.test(h)
+  );
+  if (!hasAnyExplicitYear) {
+    idx = header.findIndex((h) => h.includes('realizado'));
+    if (idx !== -1) return idx;
+    idx = header.findIndex((h) => h.includes('status') || h.includes('executado'));
+    if (idx !== -1) return idx;
+  }
+
+  return -1;
+}
+
+/**
+ * Calcula o status do dispositivo considerando ano e mês programados vs data atual.
+ */
+function calcularStatusDispositivo(realizado, mesNumero, anoAlvo, now = new Date()) {
+  if (realizado) return 'realizado';
+
+  const anoReal = now.getFullYear();
+  const mesReal = now.getMonth() + 1;
+  const anoRef = Number(anoAlvo) || anoReal;
+
+  if (anoRef < anoReal) {
+    return mesNumero > 0 ? 'atrasado' : 'pendente';
+  }
+  if (anoRef > anoReal) {
+    return 'futuro';
+  }
+  if (mesNumero > 0 && mesNumero < mesReal) return 'atrasado';
+  if (mesNumero === mesReal) return 'pendente';
+  if (mesNumero > mesReal) return 'futuro';
+  return 'pendente';
+}
+
+/**
+ * Parseia o buffer Excel da Matriz Mestra para o ano informado.
+ * Colunas esperadas: Pavimento, Laço, Tipo, Descrição, Mês Manutenção, Realizado 2026 / Realizado 2027
+ */
+function parseMatrizMestra(buffer, ano = new Date().getFullYear()) {
+  const anoAlvo = Number(ano) || new Date().getFullYear();
   const workbook = XLSX.read(buffer, { type: 'buffer' });
   const sheetName = workbook.SheetNames[0];
   if (!sheetName) throw new Error('Nenhuma aba encontrada na Matriz Mestra');
@@ -101,8 +158,8 @@ function parseMatrizMestra(buffer) {
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
 
-  console.log(`📊 [MatrizMestra] ${rows.length} linhas lidas da aba "${sheetName}"`);
-  if (rows.length <= 1) return { dispositivos: [], headerRowIdx: 0, colMap: {} };
+  console.log(`📊 [MatrizMestra] ${rows.length} linhas lidas da aba "${sheetName}" (ano alvo: ${anoAlvo})`);
+  if (rows.length <= 1) return { dispositivos: [], headerRowIdx: 0, colMap: {}, ano: anoAlvo, realizadoColMissing: false };
 
   let headerRowIdx = 0;
   for (let i = 0; i < Math.min(rows.length, 10); i++) {
@@ -122,16 +179,11 @@ function parseMatrizMestra(buffer) {
   const header = rows[headerRowIdx].map((h) => String(h || '').trim().toLowerCase());
   console.log(`📋 [MatrizMestra] Cabeçalho (linha ${headerRowIdx}):`, JSON.stringify(rows[headerRowIdx]));
 
-  // 1. Procurar especificamente pela coluna "Realizado 2026"
-  let realizadoIdx = header.findIndex((h) => h === 'realizado 2026' || h === 'realizado_2026' || h === 'realizado-2026');
-  if (realizadoIdx === -1) {
-    realizadoIdx = header.findIndex((h) => h.includes('realizado') && h.includes('2026'));
-  }
-  if (realizadoIdx === -1) {
-    realizadoIdx = header.findIndex((h) => h.includes('realizado'));
-  }
-  if (realizadoIdx === -1) {
-    realizadoIdx = header.findIndex((h) => h.includes('status') || h.includes('executado'));
+  // 1. Procurar especificamente pela coluna "Realizado <anoAlvo>"
+  const realizadoIdx = findRealizadoColumnIndex(header, anoAlvo);
+  const realizadoColMissing = realizadoIdx === -1;
+  if (realizadoColMissing) {
+    console.warn(`⚠️ [MatrizMestra] Coluna "Realizado ${anoAlvo}" não encontrada no cabeçalho! Os itens serão tratados como pendentes e não será feita gravação em outro ano.`);
   }
 
   // 2. Procurar especificamente pela coluna "Mês Manutenção" ou "Mês"
@@ -186,15 +238,15 @@ function parseMatrizMestra(buffer) {
     tipo: tipoIdx,
     descricao: descIdx,
     mesMantencao: mesIdx !== -1 ? mesIdx : 4,
-    realizado: realizadoIdx !== -1 ? realizadoIdx : 5,
+    realizado: realizadoIdx,
   };
 
   if (colMap.pavimento === -1) colMap.pavimento = 0;
   if (colMap.descricao === -1) colMap.descricao = tagIdx !== -1 ? tagIdx : (tipoIdx !== -1 ? tipoIdx : 3);
 
-  console.log('🔍 [MatrizMestra] Índices de colunas mapeados:', colMap);
+  console.log(`🔍 [MatrizMestra] Índices de colunas mapeados (ano ${anoAlvo}):`, colMap);
 
-  const mesAtual = new Date().getMonth() + 1;
+  const now = new Date();
 
   const dispositivos = rows.slice(headerRowIdx + 1)
     .filter((row) => row && row.length > 0)
@@ -205,26 +257,16 @@ function parseMatrizMestra(buffer) {
       const tipo = colMap.tipo !== -1 && row[colMap.tipo] != null ? String(row[colMap.tipo]).trim() : '';
       const rawDescricao = colMap.descricao !== -1 && row[colMap.descricao] != null ? String(row[colMap.descricao]).trim() : '';
       const mesTexto = row[colMap.mesMantencao] != null ? String(row[colMap.mesMantencao]).trim().toLowerCase() : '';
-      const realizadoRaw = row[colMap.realizado] != null ? String(row[colMap.realizado]).trim().toLowerCase() : '';
+      const realizadoRaw = colMap.realizado !== -1 && row[colMap.realizado] != null
+        ? String(row[colMap.realizado]).trim().toLowerCase()
+        : '';
 
       const descricao = rawDescricao || rawTag || tipo || (pavimento ? `${pavimento} ${laco}` : 'Dispositivo');
       const tag = rawTag || (laco ? (pavimento ? `${pavimento} ${laco}` : laco) : (rawDescricao || 'TAG-N/A'));
 
       const mesNumero = parseMesNumero(mesTexto);
       const realizado = realizadoRaw === 'sim' || realizadoRaw === 's' || realizadoRaw === 'yes' || realizadoRaw === 'ok';
-
-      let status = 'realizado';
-      if (!realizado) {
-        if (mesNumero > 0 && mesNumero < mesAtual) {
-          status = 'atrasado';
-        } else if (mesNumero === mesAtual) {
-          status = 'pendente';
-        } else if (mesNumero > mesAtual) {
-          status = 'futuro';
-        } else {
-          status = 'pendente';
-        }
-      }
+      const status = calcularStatusDispositivo(realizado, mesNumero, anoAlvo, now);
 
       if (index < 5) {
         console.log(`  [Row ${index + 1}] Pavimento: "${pavimento}", TAG: "${tag}", Tipo: "${tipo}", Descrição: "${descricao}", Mês: "${mesTexto}" (${mesNumero}), RealizadoRaw: "${realizadoRaw}" -> Realizado: ${realizado}`);
@@ -265,13 +307,15 @@ function parseMatrizMestra(buffer) {
   console.log('======================================================\n');
   console.log('======================================================\n');
 
-  console.log(`✅ [MatrizMestra] ${dispositivos.length} dispositivos parseados. Sim count total: ${dispositivos.filter((d) => d.realizado).length}`);
-  return { dispositivos, headerRowIdx, colMap };
+  console.log(`✅ [MatrizMestra] ${dispositivos.length} dispositivos parseados (ano ${anoAlvo}). Sim count total: ${dispositivos.filter((d) => d.realizado).length}`);
+  return { dispositivos, headerRowIdx, colMap, ano: anoAlvo, realizadoColMissing };
 }
 
 module.exports = {
   MESES_MAP,
   encodeSharingUrl,
   downloadExcelViaGraph,
+  findRealizadoColumnIndex,
+  calcularStatusDispositivo,
   parseMatrizMestra,
 };

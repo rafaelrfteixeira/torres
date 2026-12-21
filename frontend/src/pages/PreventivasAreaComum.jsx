@@ -47,7 +47,9 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
     id: tenant, name: tenant, logo: '',
   };
 
-  const mesAtual = new Date().getMonth() + 1;
+  const now = new Date();
+  const mesAtual = now.getMonth() + 1;
+  const anoAtual = now.getFullYear();
   const mesAtualNome = MESES_NOMES[mesAtual] || '';
 
   // Buscar dispositivos do backend (com cache offline Dexie)
@@ -61,7 +63,7 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
 
       const { data, fromCache, error: fetchErr } = await syncManager.fetchWithCache({
         key: `preventivas:dispositivos:${tenant}:${sistema}`,
-        url: `${API_URL}/preventivas/dispositivos?tenant=${tenant}${sistemaQuery}${refreshQuery}`,
+        url: `${API_URL}/preventivas/dispositivos?tenant=${tenant}${sistemaQuery}&ano=${anoAtual}${refreshQuery}`,
         tenant,
         forceRefresh: refresh,
       });
@@ -190,7 +192,7 @@ export default function PreventivasAreaComum({ user, shoppingsMetadata = [], sis
             Preventivas Área Comum {isCFTV ? '— CFTV' : (isSCA ? '— Controle de Acesso (SCA)' : (isBMS ? '— Automação BMS' : '— SDAI'))}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Painel operacional — {mesAtualNome} 2026
+            Painel operacional — {mesAtualNome} {anoAtual}
           </p>
         </div>
         <button

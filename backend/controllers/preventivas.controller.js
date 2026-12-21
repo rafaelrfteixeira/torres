@@ -7,7 +7,7 @@
  *
  * Integra com Microsoft Graph API para:
  *   - Ler planilha Excel (Matriz Mestra) via download + parse local
- *   - Atualizar célula "Realizado 2026" via Excel API
+ *   - Atualizar célula "Realizado <ano>" via Excel API
  *   - Criar itens em Microsoft Lists (Histórico e Corretivas)
  */
 
@@ -17,14 +17,25 @@ const {
   MESES_MAP,
   encodeSharingUrl,
   downloadExcelViaGraph,
+  findRealizadoColumnIndex,
+  calcularStatusDispositivo,
   parseMatrizMestra,
 } = require('../services/matrizMestraService');
 
 // -------------------------------------------------
-// Cache em memória para Matriz Mestra
+// Cache em memória para Matriz Mestra (chave: `${excelUrl}:${ano}`)
 // -------------------------------------------------
 const _preventivasCache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos
+
+function clearPreventivasCacheForUrl(excelUrl) {
+  if (!excelUrl) return;
+  for (const key of _preventivasCache.keys()) {
+    if (key === excelUrl || key.startsWith(`${excelUrl}:`)) {
+      _preventivasCache.delete(key);
+    }
+  }
+}
 
 // =====================================================
 // Cache de Site ID e List IDs (compartilhado entre handlers)
@@ -122,23 +133,23 @@ const getDispositivos = async (req, res, next) => {
       });
     }
 
+    const anoParam = parseInt(req.query.ano, 10) || new Date().getFullYear();
+    const cacheKey = `${excelUrl}:${anoParam}`;
+
     // Cache (ignorado se query.refresh for true)
     const refresh = req.query.refresh === 'true';
     if (refresh) {
-      _preventivasCache.delete(excelUrl);
+      _preventivasCache.delete(cacheKey);
     }
-    const cached = _preventivasCache.get(excelUrl);
+    const cached = _preventivasCache.get(cacheKey);
     if (!refresh && cached && (Date.now() - cached.timestamp) < CACHE_TTL_MS) {
-      console.log(`⚡ [Preventivas] Retornando ${cached.data.length} dispositivos do cache`);
-      // Recalcular status pois o mês pode ter mudado
-      const mesAtual = new Date().getMonth() + 1;
-      const dispositivos = cached.data.map((d) => {
-        if (d.realizado) return { ...d, status: 'realizado' };
-        if (d.mesNumero > 0 && d.mesNumero < mesAtual) return { ...d, status: 'atrasado' };
-        if (d.mesNumero === mesAtual) return { ...d, status: 'pendente' };
-        if (d.mesNumero > mesAtual) return { ...d, status: 'futuro' };
-        return { ...d, status: 'pendente' };
-      });
+      console.log(`⚡ [Preventivas] Retornando ${cached.data.length} dispositivos do cache (${anoParam})`);
+      // Recalcular status pois o mês/ano pode ter mudado
+      const now = new Date();
+      const dispositivos = cached.data.map((d) => ({
+        ...d,
+        status: calcularStatusDispositivo(d.realizado, d.mesNumero, anoParam, now),
+      }));
 
       // Filtrar: apenas pendentes e atrasados (não realizados, não futuros)
       const filtered = dispositivos.filter((d) => d.status === 'pendente' || d.status === 'atrasado');
@@ -148,10 +159,14 @@ const getDispositivos = async (req, res, next) => {
 
     // Download e parse da Matriz Mestra (Excel é a fonte da verdade oficial para o cronograma e realizações)
     const { buffer } = await downloadExcelViaGraph(accessToken, excelUrl);
-    const { dispositivos } = parseMatrizMestra(buffer);
+    const { dispositivos, colMap } = parseMatrizMestra(buffer, anoParam);
 
     // Salvar no cache (todos, inclusive realizados, para permitir revalidação e filtros)
-    _preventivasCache.set(excelUrl, { data: dispositivos, timestamp: Date.now() });
+    _preventivasCache.set(cacheKey, {
+      data: dispositivos,
+      realizadoColIndex: colMap.realizado,
+      timestamp: Date.now(),
+    });
 
     // Filtrar: apenas pendentes e atrasados (exclui realizados e futuros)
     const filtered = dispositivos.filter((d) => d.status === 'pendente' || d.status === 'atrasado');
@@ -213,20 +228,61 @@ const salvar = async (req, res, next) => {
     console.log(`   Dispositivo: ${formData.descricao} (TAG: ${formData.tag})`);
     console.log(`   Status: ${formData.statusInspecao}`);
 
+    // Competência (mês/ano) da execução — define tanto a validação de duplicidade quanto a coluna Realizado <ano> no Excel
+    let compMes = new Date().getMonth() + 1;
+    let compAno = new Date().getFullYear();
+    if (formData.dataExecucao) {
+      if (/^\d{4}-\d{2}-\d{2}/.test(formData.dataExecucao.trim())) {
+        const [y, m] = formData.dataExecucao.trim().split('-');
+        compAno = parseInt(y, 10);
+        compMes = parseInt(m, 10);
+      } else if (/^\d{2}\/\d{2}\/\d{4}/.test(formData.dataExecucao.trim())) {
+        const [, m, y] = formData.dataExecucao.trim().split('/');
+        compAno = parseInt(y, 10);
+        compMes = parseInt(m, 10);
+      } else {
+        const d = new Date(formData.dataExecucao);
+        if (!isNaN(d.getTime())) {
+          compMes = d.getMonth() + 1;
+          compAno = d.getFullYear();
+        }
+      }
+    }
+
     // Tenants com `preventivasChaveTag` (ex.: descrições repetidas na Matriz Mestra) identificam o
     // dispositivo pela TAG (Pavimento + Laço) e só marcam o Excel DEPOIS de validar a duplicidade,
     // evitando "sim" na planilha sem registro correspondente no List.
     const chaveTag = Boolean(tenantConfig.preventivasChaveTag);
 
     // =========================================================
-    // PASSO 1: Atualizar planilha Excel — "Realizado 2026" → "sim"
+    // PASSO 1: Atualizar planilha Excel — "Realizado <compAno>" → "sim"
     // =========================================================
     const executarPasso1Excel = async () => {
-    console.log('\n📝 [Passo 1] Atualizando Excel — Realizado 2026...');
+    console.log(`\n📝 [Passo 1] Atualizando Excel — Realizado ${compAno}...`);
     try {
       if (excelUrl) {
         const sharingToken = encodeSharingUrl(excelUrl);
         const baseUrl = 'https://graph.microsoft.com/v1.0';
+
+        // Resolver qual índice de coluna corresponde ao ano compAno (evita sobrescrever coluna de outro ano)
+        let targetColIndex = _preventivasCache.get(`${excelUrl}:${compAno}`)?.realizadoColIndex;
+        if (targetColIndex === undefined) {
+          try {
+            const { buffer } = await downloadExcelViaGraph(accessToken, excelUrl);
+            const parsedForYear = parseMatrizMestra(buffer, compAno);
+            targetColIndex = parsedForYear.colMap.realizado;
+          } catch (resolveColErr) {
+            console.warn(`   ⚠️ Não foi possível validar coluna Realizado ${compAno} via download:`, resolveColErr.message);
+            if (formData.realizadoColIndex !== undefined && formData.realizadoColIndex !== null && formData.realizadoColIndex >= 0) {
+              targetColIndex = formData.realizadoColIndex;
+            }
+          }
+        }
+
+        if (targetColIndex === undefined || targetColIndex === null || targetColIndex < 0) {
+          console.warn(`   ⚠️ Coluna "Realizado ${compAno}" não localizada na planilha. Pulando atualização do Excel para evitar gravar no ano errado.`);
+          return;
+        }
 
         // Resolver driveItem
         const driveItemRes = await fetch(`${baseUrl}/shares/${sharingToken}/driveItem`, {
@@ -246,7 +302,7 @@ const salvar = async (req, res, next) => {
             // A linha no Excel (1-indexed para a API). rowIndex já é 0-indexed da planilha.
             // A Excel API usa endereço A1, com linhas 1-indexed.
             const excelRow = formData.rowIndex + 1; // +1 porque Excel é 1-indexed
-            const colLetter = getColumnLetter(formData.realizadoColIndex || 5); // Coluna F por default (0-indexed: 5)
+            const colLetter = getColumnLetter(targetColIndex);
 
             const cellAddress = `${colLetter}${excelRow}`;
             console.log(`   📍 Célula alvo: ${cellAddress}`);
@@ -290,8 +346,7 @@ const salvar = async (req, res, next) => {
 
             if (patchRes.ok) {
               console.log(`   ✅ Excel atualizado: ${cellAddress} = "sim"`);
-              // Invalidar cache
-              _preventivasCache.delete(excelUrl);
+              clearPreventivasCacheForUrl(excelUrl);
             } else {
               const errBody = await patchRes.text();
               console.warn(`   ⚠️  Falha ao atualizar Excel [${patchRes.status}]: ${errBody}`);
@@ -303,9 +358,7 @@ const salvar = async (req, res, next) => {
       console.warn('   ⚠️  Erro no Passo 1 (Excel):', excelErr.message);
       // Não bloqueia o fluxo — continua com os próximos passos
     } finally {
-      if (excelUrl) {
-        _preventivasCache.delete(excelUrl);
-      }
+      clearPreventivasCacheForUrl(excelUrl);
     }
     };
 
@@ -334,25 +387,6 @@ const salvar = async (req, res, next) => {
     // -------------------------------------------------------------
     // VALIDAÇÃO DE DUPLICIDADE: Evitar múltiplas execuções no mesmo mês
     // -------------------------------------------------------------
-    let compMes = new Date().getMonth() + 1;
-    let compAno = new Date().getFullYear();
-    if (formData.dataExecucao) {
-      if (/^\d{4}-\d{2}-\d{2}/.test(formData.dataExecucao.trim())) {
-        const [y, m] = formData.dataExecucao.trim().split('-');
-        compAno = parseInt(y, 10);
-        compMes = parseInt(m, 10);
-      } else if (/^\d{2}\/\d{2}\/\d{4}/.test(formData.dataExecucao.trim())) {
-        const [, m, y] = formData.dataExecucao.trim().split('/');
-        compAno = parseInt(y, 10);
-        compMes = parseInt(m, 10);
-      } else {
-        const d = new Date(formData.dataExecucao);
-        if (!isNaN(d.getTime())) {
-          compMes = d.getMonth() + 1;
-          compAno = d.getFullYear();
-        }
-      }
-    }
 
     const targetTag = (formData.tag || '').trim().toUpperCase();
     const targetDesc = (formData.localizacao || formData.descricao || '').trim().toUpperCase();
@@ -413,9 +447,7 @@ const salvar = async (req, res, next) => {
 
       if (duplicate) {
         console.warn(`⚠️ [Preventivas] Dispositivo "${targetTag || targetDesc}" JÁ POSSUI inspeção registrada na competência ${compMes}/${compAno} (ID: ${duplicate.id}). Bloqueando inserção.`);
-        if (excelUrl) {
-          _preventivasCache.delete(excelUrl);
-        }
+        clearPreventivasCacheForUrl(excelUrl);
         return res.status(409).json({
           success: false,
           code: 'DUPLICATE_INSPECTION',
@@ -691,12 +723,8 @@ const salvar = async (req, res, next) => {
     // =========================================================
     console.log('\n🎉 [Preventivas] Orquestração concluída com sucesso!');
 
-    if (excelUrl) {
-      _preventivasCache.delete(excelUrl);
-    }
-    if (tenantConfig.excelPreventivasUrl) {
-      _preventivasCache.delete(tenantConfig.excelPreventivasUrl);
-    }
+    clearPreventivasCacheForUrl(excelUrl);
+    clearPreventivasCacheForUrl(tenantConfig.excelPreventivasUrl);
 
     res.status(201).json({
       success: true,
@@ -912,10 +940,10 @@ const getDashboardStatus = async (req, res, next) => {
     const mesAtual = (mesParam >= 1 && mesParam <= 12) ? mesParam : (new Date().getMonth() + 1);
     const anoParam = parseInt(req.query.ano, 10) || new Date().getFullYear();
 
-    // 1. Download e parse Matriz Mestra (Invalida o cache para garantir dados frescos)
-    _preventivasCache.delete(excelUrl);
+    // 1. Download e parse Matriz Mestra para o ano selecionado (Invalida o cache para garantir dados frescos)
+    clearPreventivasCacheForUrl(excelUrl);
     const { buffer } = await downloadExcelViaGraph(accessToken, excelUrl);
-    const { dispositivos: todosDispositivos } = parseMatrizMestra(buffer);
+    const { dispositivos: todosDispositivos } = parseMatrizMestra(buffer, anoParam);
 
     // DEPURAÇÃO DE URLS DO SHAREPOINT LIST
     if (listaHistorico) {
@@ -1077,7 +1105,9 @@ const getDashboardStatus = async (req, res, next) => {
     }
 
     // 3. Processar dispositivos e calcular status global e mensal
-    const mesAtualReal = new Date().getMonth() + 1;
+    const now = new Date();
+    const mesAtualReal = now.getMonth() + 1;
+    const anoAtualReal = now.getFullYear();
 
     const dispositivosProcessados = todosDispositivos.map((d, index) => {
       const usaChaveTag = isBMS || isSCA || isCFTV || Boolean(tenantConfig.preventivasChaveTag);
@@ -1112,22 +1142,13 @@ const getDashboardStatus = async (req, res, next) => {
       ) || (logsDoAtivo.length > 0 ? logsDoAtivo[0] : null);
 
       // Execução no mês da competência selecionada:
-      // O status de realização do dispositivo no ano de 2026 vem estritamente da coluna "Realizado 2026" do Excel (marcação 'sim')
+      // O status de realização no ano selecionado vem da coluna "Realizado <anoParam>" do Excel (marcação 'sim')
       const realizadoNoMes = Boolean(d.realizado);
 
-      // Realização global (em qualquer momento da base de 2026)
+      // Realização global (em qualquer momento da base do ano selecionado)
       const realizadoGeral = d.realizado;
 
-      let statusCalculado = 'pendente';
-      if (realizadoNoMes) {
-        statusCalculado = 'realizado';
-      } else if (d.mesNumero > 0 && d.mesNumero < mesAtual) {
-        statusCalculado = 'atrasado';
-      } else if (d.mesNumero === mesAtual) {
-        statusCalculado = 'pendente';
-      } else if (d.mesNumero > mesAtual) {
-        statusCalculado = 'futuro';
-      }
+      const statusCalculado = calcularStatusDispositivo(realizadoNoMes, d.mesNumero, anoParam, now);
 
       return {
         id: index + 1,
@@ -1168,9 +1189,12 @@ const getDashboardStatus = async (req, res, next) => {
       ? Number(((totalInspecionadoGeral / totalBaseGeral) * 100).toFixed(1))
       : 0;
 
-    const pendenciasForaPrazoGeral = dispositivosProcessados.filter(
-      (d) => !d.realizadoGeral && d.mesNumero > 0 && d.mesNumero < mesAtualReal
-    ).length;
+    const pendenciasForaPrazoGeral = dispositivosProcessados.filter((d) => {
+      if (d.realizadoGeral || d.mesNumero <= 0) return false;
+      if (anoParam < anoAtualReal) return true;
+      if (anoParam > anoAtualReal) return false;
+      return d.mesNumero < mesAtualReal;
+    }).length;
 
     const totalNoPrazoGeral = totalBaseGeral - pendenciasForaPrazoGeral;
     const aderenciaGeral = totalBaseGeral > 0
@@ -1275,8 +1299,9 @@ const inspectExcel = async (req, res, next) => {
     const header = (rows[headerRowIdx] || []).map((h) => String(h || '').trim());
     const headerLower = header.map((h) => h.toLowerCase());
 
+    const anoInspect = parseInt(req.query.ano, 10) || new Date().getFullYear();
     const colMes = headerLower.findIndex((h) => (h.includes('mês') || h.includes('mes')) && !h.includes('realizado'));
-    const colRealizado = headerLower.findIndex((h) => h.includes('realizado 2026') || (h.includes('realizado') && h.includes('2026')));
+    const colRealizado = findRealizadoColumnIndex(headerLower, anoInspect);
 
     let totalJulho = 0;
     let julhoSim = 0;

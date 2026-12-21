@@ -64,6 +64,8 @@ export default function ClientPortal() {
   const [moduleError, setModuleError] = useState(null);
 
   const hoje = new Date();
+  const anoMax = Math.max(2027, hoje.getFullYear() + 1);
+  const anosDisponiveis = Array.from({ length: anoMax - 2026 + 1 }, (_, i) => 2026 + i);
   const [mesSelecionado, setMesSelecionado] = useState(hoje.getMonth() + 1);
   const [anoSelecionado, setAnoSelecionado] = useState(
     hoje.getFullYear() > 2026 ? hoje.getFullYear() : 2026
@@ -285,8 +287,11 @@ export default function ClientPortal() {
                     onChange={(e) => setAnoSelecionado(Number(e.target.value))}
                     className="bg-slate-900 text-white text-xs font-semibold px-2.5 py-1.5 rounded border border-slate-600 focus:outline-none cursor-pointer"
                   >
-                    <option value={2026}>2026</option>
-                    <option value={2027}>2027</option>
+                    {anosDisponiveis.map((anoOpt) => (
+                      <option key={anoOpt} value={anoOpt}>
+                        {anoOpt}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -402,7 +407,7 @@ export default function ClientPortal() {
 
       {/* RODAPÉ INSTITUCIONAL */}
       <footer className="bg-white border-t border-slate-200 text-center py-4 px-4 text-xs text-slate-500 mt-auto">
-        &copy; 2026 TorresCx — Gestão Inteligente, Supervisão de Sistemas Prediais e Manutenção
+        &copy; {new Date().getFullYear()} TorresCx — Gestão Inteligente, Supervisão de Sistemas Prediais e Manutenção
         Especializada.
       </footer>
     </div>

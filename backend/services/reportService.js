@@ -445,7 +445,7 @@ async function fetchCorretivas(graphClient, tenantConfig, sistema = 'sdai') {
 /**
  * Busca Matriz Mestra completa do tenant para conciliação de rotinas e passivos
  */
-async function fetchMatrizMestra(accessToken, tenantConfig, sistema = 'sdai') {
+async function fetchMatrizMestra(accessToken, tenantConfig, sistema = 'sdai', ano = new Date().getFullYear()) {
   const isBMS = String(sistema).toLowerCase() === 'bms';
   const isSCA = String(sistema).toLowerCase() === 'sca';
   const isCFTV = String(sistema).toLowerCase() === 'cftv';
@@ -463,7 +463,7 @@ async function fetchMatrizMestra(accessToken, tenantConfig, sistema = 'sdai') {
 
   try {
     const { buffer } = await downloadExcelViaGraph(accessToken, excelUrl);
-    const { dispositivos } = parseMatrizMestra(buffer);
+    const { dispositivos } = parseMatrizMestra(buffer, ano);
     return dispositivos || [];
   } catch (err) {
     console.warn('⚠️ [ReportService] Não foi possível carregar a Matriz Mestra:', err.message);
@@ -1458,8 +1458,8 @@ async function generateMonthlyPreventiveReport(graphClient, accessToken, tenantC
   const corretivasMap = await fetchCorretivas(graphClient, tenantConfig, sistema);
   console.log(`⚙️ [ReportService] ${corretivasMap.size} ordens corretivas mapeadas`);
 
-  // 3. Obter Matriz Mestra (Excel) completa
-  const todosDispositivos = await fetchMatrizMestra(accessToken, tenantConfig, sistema);
+  // 3. Obter Matriz Mestra (Excel) completa para o ano do relatório
+  const todosDispositivos = await fetchMatrizMestra(accessToken, tenantConfig, sistema, ano);
   const mesNum = Number(mes);
 
   // Planejados para o mês selecionado

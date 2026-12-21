@@ -27,6 +27,8 @@ export default function DashboardPreventivasCFTV({ user, shoppingsMetadata = [] 
   };
 
   const currentDate = new Date();
+  const anoMax = Math.max(2027, currentDate.getFullYear() + 1);
+  const anosDisponiveis = Array.from({ length: anoMax - 2026 + 1 }, (_, i) => 2026 + i);
   const [mesSelecionado, setMesSelecionado] = useState(currentDate.getMonth() + 1);
   const [anoSelecionado, setAnoSelecionado] = useState(
     currentDate.getFullYear() > 2026 ? currentDate.getFullYear() : 2026
@@ -207,8 +209,11 @@ export default function DashboardPreventivasCFTV({ user, shoppingsMetadata = [] 
                 onChange={(e) => setAnoSelecionado(Number(e.target.value))}
                 className="bg-slate-900 text-white text-xs font-semibold px-2.5 py-1.5 rounded border border-slate-600 focus:outline-none cursor-pointer"
               >
-                <option value={2026}>2026</option>
-                <option value={2027}>2027</option>
+                {anosDisponiveis.map((anoOpt) => (
+                  <option key={anoOpt} value={anoOpt}>
+                    {anoOpt}
+                  </option>
+                ))}
               </select>
             </div>
 

@@ -265,17 +265,18 @@ export default function CorretivasOcorrencias({ user, shoppingsMetadata = [] }) 
       }
     });
 
-    // 2. Garantir meses recentes de 2026 (Maio a Agosto)
-    for (let m = 8; m >= 5; m--) {
-      const key = `2026-${String(m).padStart(2, '0')}`;
-      if (!periodosMap.has(key)) {
-        periodosMap.set(key, {
-          value: key,
-          year: 2026,
-          month: m,
-          label: `${MESES_NOMES[m - 1]} / 2026`,
-        });
-      }
+    // 2. Garantir sempre o mês/ano atual disponível no seletor
+    const hoje = new Date();
+    const anoAtual = hoje.getFullYear();
+    const mesAtual = hoje.getMonth() + 1;
+    const currentKey = `${anoAtual}-${String(mesAtual).padStart(2, '0')}`;
+    if (!periodosMap.has(currentKey)) {
+      periodosMap.set(currentKey, {
+        value: currentKey,
+        year: anoAtual,
+        month: mesAtual,
+        label: `${MESES_NOMES[mesAtual - 1]} / ${anoAtual}`,
+      });
     }
 
     // 3. Ordenar do mais recente para o mais antigo
