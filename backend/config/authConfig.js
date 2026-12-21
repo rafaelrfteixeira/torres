@@ -77,8 +77,27 @@ function getMsalClient() {
   return _msalClient;
 }
 
+/**
+ * Obtém um access token App-Only (Client Credentials Flow) para a Microsoft Graph API,
+ * permitindo consultas ao SharePoint/Excel sem sessão de usuário logado.
+ * Requer permissões do tipo Application (ex.: Sites.Read.All, Files.Read.All)
+ * com Admin Consent concedido no Microsoft Entra ID.
+ */
+async function getAppAccessToken() {
+  const result = await getMsalClient().acquireTokenByClientCredential({
+    scopes: ['https://graph.microsoft.com/.default'],
+  });
+
+  if (!result || !result.accessToken) {
+    throw new Error('Falha ao adquirir token App-Only da Microsoft Graph API.');
+  }
+
+  return result.accessToken;
+}
+
 module.exports = {
   getMsalClient,
+  getAppAccessToken,
   GRAPH_SCOPES,
   REDIRECT_URI,
 };

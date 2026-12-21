@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
+import ClientPortal from './pages/ClientPortal';
 import ChecklistForm from './components/ChecklistForm';
 import TenantLayout from './components/TenantLayout';
 import ShoppingSelection from './pages/ShoppingSelection';
@@ -87,12 +88,19 @@ function ComingSoonForTenants({ blocked = [], children }) {
 }
 
 function App() {
+  const location = useLocation();
+  const isPublicPortal = location.pathname.startsWith('/portal/');
+
   const [user, setUser] = useState(null);
   const [allowedShoppings, setAllowedShoppings] = useState([]);
   const [shoppingsMetadata, setShoppingsMetadata] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!isPublicPortal);
 
   useEffect(() => {
+    if (isPublicPortal) {
+      return;
+    }
+
     // Verifica se o usuário já está autenticado (online com fallback offline)
     const checkAuth = async () => {
       // 1. Se o navegador estiver online, consulta o backend diretamente
@@ -158,7 +166,17 @@ function App() {
     };
 
     checkAuth();
-  }, []);
+  }, [isPublicPortal]);
+
+  // --- PORTAL PÚBLICO DO CLIENTE (SEM LOGIN E SEM ACESSO AO RESTANTE DO APP) ---
+  if (isPublicPortal) {
+    return (
+      <Routes>
+        <Route path="/portal/:token" element={<ClientPortal />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
+  }
 
   const loginUrl = `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/auth/signin`;
 

@@ -7,6 +7,7 @@ const lojasRoutes = require('./lojas.routes');
 const preventivasRoutes = require('./preventivas.routes');
 const corretivasRoutes = require('./corretivas.routes');
 const reportRoutes = require('./report.routes');
+const publicPortalRoutes = require('./publicPortal.routes');
 
 // -----------------------------------------------
 // Registro de Rotas
@@ -32,5 +33,8 @@ router.use('/corretivas', corretivasRoutes);
 
 // Relatórios (Preventivas, etc.)
 router.use('/reports', reportRoutes);
+
+// Portal Público de Clientes (acesso isolado por token único, sem login)
+router.use('/public/portal', publicPortalRoutes);
 
 module.exports = router;
