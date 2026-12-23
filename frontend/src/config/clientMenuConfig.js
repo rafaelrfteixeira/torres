@@ -33,8 +33,9 @@ function getSDAISubmenus(tenant) {
   const isRadissonVilaOlimpia = tenant === 'radisson-vila-olimpia';
   const isWhiteMartinsCubatao = tenant === 'white-martins-cubatao';
   const isSandoz = tenant === 'sandoz';
+  const isGranTowerShopping = tenant === 'gran-tower-shopping';
   // Tenants com funcionalidades de preventivas ativas
-  const hasPreventivasActive = isSandoz || isWhiteMartinsCubatao || isRadissonVilaOlimpia || isEcourbis || isSiemens || isTeatroRioMar || isSalvadorNorte || isEmpresarialRuiBarbosa || isShoppingGuararapes || isEmpresarialCiceroDias || isEmpresarialKronos || isRioMarKennedy || isJcpmTradeCenter || isBeachClass || isShoppingRecife || isPlazaShoppingRecife || isRioMarRecife;
+  const hasPreventivasActive = isGranTowerShopping || isSandoz || isWhiteMartinsCubatao || isRadissonVilaOlimpia || isEcourbis || isSiemens || isTeatroRioMar || isSalvadorNorte || isEmpresarialRuiBarbosa || isShoppingGuararapes || isEmpresarialCiceroDias || isEmpresarialKronos || isRioMarKennedy || isJcpmTradeCenter || isBeachClass || isShoppingRecife || isPlazaShoppingRecife || isRioMarRecife;
   // Tenants com funcionalidades de corretivas ativas
   const hasCorretivasActive = hasPreventivasActive || isPlazaShoppingRecife || isRioMarRecife || isShoppingRecife || isRioMarAracaju;
   // Tenants com inspeção de lojas desabilitada (Em Breve)
@@ -112,11 +113,12 @@ function getBMSSubmenus(tenant) {
   const isShoppingGuararapes = tenant === 'shopping-guararapes';
   const isSalvadorNorte = tenant === 'salvador-norte';
   const isEcourbis = tenant === 'ecourbis';
+  const isMoinhoRecife = tenant === 'moinho-recife';
   // Tenants com o sistema BMS inteiro "Em Breve"
   const isBMSAllComingSoon = tenant === 'siemens';
-  const hasPreventivasBMSActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis;
-  const hasCorretivasActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis;
-  const hasRelatoriosActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis;
+  const hasPreventivasBMSActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife;
+  const hasCorretivasActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife;
+  const hasRelatoriosActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife;
   const hasInspecaoComingSoon = tenant === 'empresarial-cicero-dias' || isBMSAllComingSoon;
   const isCadastrosComingSoon = tenant === 'empresarial-cicero-dias' || isBMSAllComingSoon;
 
@@ -173,7 +175,7 @@ function getBMSSubmenus(tenant) {
     },
   ];
 
-  if (isJcpmTradeCenter || isBeachClass || isEcourbis) {
+  if (isJcpmTradeCenter || isBeachClass || isEcourbis || isMoinhoRecife) {
     return submenus.filter((s) => s.id !== 'dashboard-inspecao' && s.id !== 'inspecao-lojas');
   }
 
@@ -384,6 +386,12 @@ export function getMenuConfig(tenant) {
       { id: 'sdai', label: 'SDAI', icon: 'flame', submenus: getSDAISubmenus(tenant) },
     ],
     'teatro-riomar-recife': [
+      { id: 'sdai', label: 'SDAI', icon: 'flame', submenus: getSDAISubmenus(tenant) },
+    ],
+    'moinho-recife': [
+      { id: 'bms', label: 'BMS', icon: 'cpu', submenus: getBMSSubmenus(tenant) },
+    ],
+    'gran-tower-shopping': [
       { id: 'sdai', label: 'SDAI', icon: 'flame', submenus: getSDAISubmenus(tenant) },
     ],
     'siemens': [

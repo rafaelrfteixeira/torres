@@ -91,6 +91,8 @@ const PUBLIC_TOKENS = {
   'jcpm-trade-center': 'jcpm-trade-center-4f6b18d3a9c5',
   'beach-class': 'beach-class-0a9e35c7b1d6',
   'teatro-riomar-recife': 'teatro-riomar-recife-6f2d81a4e9c3',
+  'moinho-recife': 'moinho-recife-45bc68423bee',
+  'gran-tower-shopping': 'gran-tower-shopping-78f30e19fd0a',
   'siemens': 'siemens-3c7b59e2d1a8',
   'ecourbis': 'ecourbis-5d8a24f7c1e9',
   'radisson-vila-olimpia': 'radisson-vila-olimpia-7e3c90b5a2f4',

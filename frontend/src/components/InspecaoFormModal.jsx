@@ -264,6 +264,7 @@ function resolveChecklist(tipo, descricao, sistema, tenant) {
   const isSalvadorNorte = tenant === 'salvador-norte';
   const isEcourbis = tenant === 'ecourbis';
   const isEmpresarialCiceroDias = tenant === 'empresarial-cicero-dias';
+  const isMoinhoRecife = tenant === 'moinho-recife';
 
   if (isCFTV) {
     return {
@@ -282,6 +283,22 @@ function resolveChecklist(tipo, descricao, sistema, tenant) {
   }
 
   if (isBMS) {
+    if (isMoinhoRecife) {
+      if (
+        t.includes('medidor') || t.includes('medição') || t.includes('medicao') || t.includes('mei') ||
+        (!t.includes('bms') && (d.includes('medidor') || d.includes('mei-pro') || d.includes('mei pro')))
+      ) {
+        return {
+          label: tipo || 'Medidor',
+          items: CHECKLISTS['Medidor MEI-PRO (Automação)'],
+        };
+      }
+      return {
+        label: tipo || 'BMS',
+        items: CHECKLISTS['Painel de Automação / Controlador BMS'],
+      };
+    }
+
     if (isRioMarRecife || isRioMarAracaju || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isEmpresarialCiceroDias) {
       return {
         label: tipo || 'Controlador / Painel BMS',

@@ -43,13 +43,13 @@ function TenantRedirect() {
  * Componente que garante que a funcionalidade só está ativa para tenants habilitados.
  * Caso contrário, renderiza a tela "Em Breve".
  */
-const TENANTS_WITH_PREVENTIVAS = ['salvador-norte', 'empresarial-rui-barbosa', 'shopping-guararapes', 'empresarial-cicero-dias', 'empresarial-kronos', 'riomar-kennedy', 'jcpm-trade-center', 'beach-class', 'shopping-recife', 'plaza-shopping-recife', 'riomar-recife', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz'];
+const TENANTS_WITH_PREVENTIVAS = ['salvador-norte', 'empresarial-rui-barbosa', 'shopping-guararapes', 'empresarial-cicero-dias', 'empresarial-kronos', 'riomar-kennedy', 'jcpm-trade-center', 'beach-class', 'shopping-recife', 'plaza-shopping-recife', 'riomar-recife', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'gran-tower-shopping'];
 function ActivePreventivasRoute({ children }) {
   const { tenant } = useParams();
   return TENANTS_WITH_PREVENTIVAS.includes(tenant) ? children : <ComingSoon />;
 }
 
-const TENANTS_WITH_PREVENTIVAS_BMS = ['riomar-kennedy', 'riomar-recife', 'riomar-aracaju', 'jcpm-trade-center', 'shopping-guararapes', 'salvador-norte', 'ecourbis'];
+const TENANTS_WITH_PREVENTIVAS_BMS = ['riomar-kennedy', 'riomar-recife', 'riomar-aracaju', 'jcpm-trade-center', 'shopping-guararapes', 'salvador-norte', 'ecourbis', 'moinho-recife'];
 function ActivePreventivasBMSRoute({ children }) {
   const { tenant } = useParams();
   return TENANTS_WITH_PREVENTIVAS_BMS.includes(tenant) ? children : <ComingSoon />;
@@ -73,7 +73,7 @@ function ActivePreventivasBMSSCACFTVRoute({ children }) {
   return TENANTS_WITH_PREVENTIVAS_BMS_SCA_CFTV.includes(tenant) ? children : <ComingSoon />;
 }
 
-const TENANTS_WITH_CORRETIVAS = ['salvador-norte', 'empresarial-rui-barbosa', 'shopping-guararapes', 'empresarial-cicero-dias', 'empresarial-kronos', 'plaza-shopping-recife', 'riomar-kennedy', 'riomar-recife', 'shopping-recife', 'jcpm-trade-center', 'beach-class', 'riomar-aracaju', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz'];
+const TENANTS_WITH_CORRETIVAS = ['salvador-norte', 'empresarial-rui-barbosa', 'shopping-guararapes', 'empresarial-cicero-dias', 'empresarial-kronos', 'plaza-shopping-recife', 'riomar-kennedy', 'riomar-recife', 'shopping-recife', 'jcpm-trade-center', 'beach-class', 'riomar-aracaju', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife', 'gran-tower-shopping'];
 function ActiveCorretivasRoute({ children }) {
   const { tenant } = useParams();
   return TENANTS_WITH_CORRETIVAS.includes(tenant) ? children : <ComingSoon />;
@@ -282,17 +282,17 @@ function App() {
 
           {/* ===== SDAI ===== */}
           <Route path="sdai/inspecao-lojas" element={
-            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz']}>
+            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife']}>
               <ChecklistForm user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
           <Route path="sdai/novo" element={
-            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz']}>
+            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife']}>
               <ChecklistForm user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
           <Route path="sdai/dashboard" element={
-            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz']}>
+            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife']}>
               <DashboardSDAI user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
@@ -320,17 +320,17 @@ function App() {
 
           {/* ===== BMS ===== */}
           <Route path="bms/inspecao-lojas" element={
-            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis']}>
+            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping']}>
               <FormBMS user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
           <Route path="bms/novo" element={
-            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis']}>
+            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping']}>
               <FormBMS user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
           <Route path="bms/dashboard" element={
-            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis']}>
+            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping']}>
               <DashboardBMS user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
