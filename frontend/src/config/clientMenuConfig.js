@@ -114,11 +114,12 @@ function getBMSSubmenus(tenant) {
   const isSalvadorNorte = tenant === 'salvador-norte';
   const isEcourbis = tenant === 'ecourbis';
   const isMoinhoRecife = tenant === 'moinho-recife';
+  const isJanssen = tenant === 'janssen';
   // Tenants com o sistema BMS inteiro "Em Breve"
   const isBMSAllComingSoon = tenant === 'siemens';
-  const hasPreventivasBMSActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife;
-  const hasCorretivasActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife;
-  const hasRelatoriosActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife;
+  const hasPreventivasBMSActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife || isJanssen;
+  const hasCorretivasActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife || isJanssen;
+  const hasRelatoriosActive = isRioMarAracaju || isRioMarKennedy || isRioMarRecife || isJcpmTradeCenter || isShoppingGuararapes || isSalvadorNorte || isEcourbis || isMoinhoRecife || isJanssen;
   const hasInspecaoComingSoon = tenant === 'empresarial-cicero-dias' || isBMSAllComingSoon;
   const isCadastrosComingSoon = tenant === 'empresarial-cicero-dias' || isBMSAllComingSoon;
 
@@ -175,7 +176,7 @@ function getBMSSubmenus(tenant) {
     },
   ];
 
-  if (isJcpmTradeCenter || isBeachClass || isEcourbis || isMoinhoRecife) {
+  if (isJcpmTradeCenter || isBeachClass || isEcourbis || isMoinhoRecife || isJanssen) {
     return submenus.filter((s) => s.id !== 'dashboard-inspecao' && s.id !== 'inspecao-lojas');
   }
 
@@ -409,6 +410,65 @@ export function getMenuConfig(tenant) {
     ],
     'white-martins-cubatao': [
       { id: 'sdai', label: 'SDAI', icon: 'flame', submenus: getSDAISubmenus(tenant) },
+    ],
+    'park-embu-ii': [
+      {
+        id: 'corretivas',
+        label: 'Corretivas',
+        icon: 'layers',
+        submenus: [
+          {
+            id: 'corretivas-ocorrencias',
+            label: 'Corretivas/Ocorrências',
+            route: `/${tenant}/corretivas`,
+            icon: 'alert-triangle',
+          },
+          {
+            id: 'relatorios',
+            label: 'Relatórios',
+            route: `/${tenant}/corretivas/relatorios`,
+            icon: 'file-text',
+          },
+          {
+            id: 'cadastros',
+            label: 'Cadastros',
+            route: `/${tenant}/corretivas/cadastros`,
+            icon: 'database',
+            isCadastros: true,
+          },
+        ],
+      },
+    ],
+    'tv-globo-sp': [
+      {
+        id: 'corretivas',
+        label: 'Corretivas',
+        icon: 'layers',
+        submenus: [
+          {
+            id: 'corretivas-ocorrencias',
+            label: 'Corretivas/Ocorrências',
+            route: `/${tenant}/corretivas`,
+            icon: 'alert-triangle',
+          },
+          {
+            id: 'relatorios',
+            label: 'Relatórios',
+            route: `/${tenant}/corretivas/relatorios`,
+            icon: 'file-text',
+          },
+          {
+            id: 'cadastros',
+            label: 'Cadastros',
+            route: `/${tenant}/corretivas/cadastros`,
+            icon: 'database',
+            isCadastros: true,
+          },
+        ],
+      },
+    ],
+    'janssen': [
+      { id: 'bms', label: 'BMS', icon: 'cpu', submenus: getBMSSubmenus(tenant) },
     ],
     'sandoz': [
       { id: 'sdai', label: 'SDAI', icon: 'flame', submenus: getSDAISubmenus(tenant) },

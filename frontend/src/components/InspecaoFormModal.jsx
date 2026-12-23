@@ -265,6 +265,7 @@ function resolveChecklist(tipo, descricao, sistema, tenant) {
   const isEcourbis = tenant === 'ecourbis';
   const isEmpresarialCiceroDias = tenant === 'empresarial-cicero-dias';
   const isMoinhoRecife = tenant === 'moinho-recife';
+  const isJanssen = tenant === 'janssen';
 
   if (isCFTV) {
     return {
@@ -283,6 +284,13 @@ function resolveChecklist(tipo, descricao, sistema, tenant) {
   }
 
   if (isBMS) {
+    if (isJanssen) {
+      return {
+        label: tipo || 'Painel de Automação de Ar Condicionado (HVAC / Fancoils)',
+        items: CHECKLISTS['Painel de Automação de Ar Condicionado (HVAC / Fancoils)'],
+      };
+    }
+
     if (isMoinhoRecife) {
       if (
         t.includes('medidor') || t.includes('medição') || t.includes('medicao') || t.includes('mei') ||

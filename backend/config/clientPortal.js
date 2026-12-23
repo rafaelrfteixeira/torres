@@ -97,6 +97,9 @@ const PUBLIC_TOKENS = {
   'ecourbis': 'ecourbis-5d8a24f7c1e9',
   'radisson-vila-olimpia': 'radisson-vila-olimpia-7e3c90b5a2f4',
   'white-martins-cubatao': 'white-martins-cubatao-2b6f48d1e7c0',
+  'park-embu-ii': 'park-embu-ii-f520249385bf',
+  'tv-globo-sp': 'tv-globo-sp-a5cd3bfb6271',
+  'janssen': 'janssen-3f355d1899b7',
   'sandoz': 'sandoz-9a4e17c3f6b2',
 };
 

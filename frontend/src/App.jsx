@@ -49,7 +49,7 @@ function ActivePreventivasRoute({ children }) {
   return TENANTS_WITH_PREVENTIVAS.includes(tenant) ? children : <ComingSoon />;
 }
 
-const TENANTS_WITH_PREVENTIVAS_BMS = ['riomar-kennedy', 'riomar-recife', 'riomar-aracaju', 'jcpm-trade-center', 'shopping-guararapes', 'salvador-norte', 'ecourbis', 'moinho-recife'];
+const TENANTS_WITH_PREVENTIVAS_BMS = ['riomar-kennedy', 'riomar-recife', 'riomar-aracaju', 'jcpm-trade-center', 'shopping-guararapes', 'salvador-norte', 'ecourbis', 'moinho-recife', 'janssen'];
 function ActivePreventivasBMSRoute({ children }) {
   const { tenant } = useParams();
   return TENANTS_WITH_PREVENTIVAS_BMS.includes(tenant) ? children : <ComingSoon />;
@@ -73,7 +73,7 @@ function ActivePreventivasBMSSCACFTVRoute({ children }) {
   return TENANTS_WITH_PREVENTIVAS_BMS_SCA_CFTV.includes(tenant) ? children : <ComingSoon />;
 }
 
-const TENANTS_WITH_CORRETIVAS = ['salvador-norte', 'empresarial-rui-barbosa', 'shopping-guararapes', 'empresarial-cicero-dias', 'empresarial-kronos', 'plaza-shopping-recife', 'riomar-kennedy', 'riomar-recife', 'shopping-recife', 'jcpm-trade-center', 'beach-class', 'riomar-aracaju', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife', 'gran-tower-shopping'];
+const TENANTS_WITH_CORRETIVAS = ['salvador-norte', 'empresarial-rui-barbosa', 'shopping-guararapes', 'empresarial-cicero-dias', 'empresarial-kronos', 'plaza-shopping-recife', 'riomar-kennedy', 'riomar-recife', 'shopping-recife', 'jcpm-trade-center', 'beach-class', 'riomar-aracaju', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife', 'gran-tower-shopping', 'park-embu-ii', 'tv-globo-sp', 'janssen'];
 function ActiveCorretivasRoute({ children }) {
   const { tenant } = useParams();
   return TENANTS_WITH_CORRETIVAS.includes(tenant) ? children : <ComingSoon />;
@@ -280,19 +280,36 @@ function App() {
           {/* Redirect da raiz do tenant para o primeiro submenu */}
           <Route index element={<TenantRedirect />} />
 
+          {/* ===== CORRETIVAS (Standalone) ===== */}
+          <Route path="corretivas" element={
+            <ActiveCorretivasRoute>
+              <CorretivasOcorrencias user={user} shoppingsMetadata={shoppingsMetadata} />
+            </ActiveCorretivasRoute>
+          } />
+          <Route path="corretivas/relatorios" element={
+            <ActiveReportsRoute>
+              <Relatorios shoppingsMetadata={shoppingsMetadata} />
+            </ActiveReportsRoute>
+          } />
+          <Route path="corretivas/cadastros" element={
+            <ActiveCorretivasRoute>
+              <Cadastros shoppingsMetadata={shoppingsMetadata} />
+            </ActiveCorretivasRoute>
+          } />
+
           {/* ===== SDAI ===== */}
           <Route path="sdai/inspecao-lojas" element={
-            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife']}>
+            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife', 'park-embu-ii', 'tv-globo-sp', 'janssen']}>
               <ChecklistForm user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
           <Route path="sdai/novo" element={
-            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife']}>
+            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife', 'park-embu-ii', 'tv-globo-sp', 'janssen']}>
               <ChecklistForm user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
           <Route path="sdai/dashboard" element={
-            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife']}>
+            <ComingSoonForTenants blocked={['salvador-norte', 'jcpm-trade-center', 'beach-class', 'teatro-riomar-recife', 'siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'moinho-recife', 'park-embu-ii', 'tv-globo-sp', 'janssen']}>
               <DashboardSDAI user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
@@ -320,17 +337,17 @@ function App() {
 
           {/* ===== BMS ===== */}
           <Route path="bms/inspecao-lojas" element={
-            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping']}>
+            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping', 'park-embu-ii', 'tv-globo-sp', 'janssen']}>
               <FormBMS user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
           <Route path="bms/novo" element={
-            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping']}>
+            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping', 'park-embu-ii', 'tv-globo-sp', 'janssen']}>
               <FormBMS user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />
           <Route path="bms/dashboard" element={
-            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping']}>
+            <ComingSoonForTenants blocked={['empresarial-cicero-dias', 'jcpm-trade-center', 'siemens', 'ecourbis', 'moinho-recife', 'gran-tower-shopping', 'park-embu-ii', 'tv-globo-sp', 'janssen']}>
               <DashboardBMS user={user} shoppingsMetadata={shoppingsMetadata} />
             </ComingSoonForTenants>
           } />

@@ -48,6 +48,7 @@ export default function Relatorios({ shoppingsMetadata = [] }) {
   };
 
   const currentSistema = (sistema || 'sdai').toLowerCase();
+  const isCorretivasOnly = currentSistema === 'corretivas';
 
   const getSistemaNome = (sys) => {
     switch ((sys || '').toLowerCase()) {
@@ -70,11 +71,15 @@ export default function Relatorios({ shoppingsMetadata = [] }) {
   const [activeReportType, setActiveReportType] = useState('corretivas');
 
   // Escopo do relatório de corretivas: currentSistema | 'geral'
-  const [escopoCorretivas, setEscopoCorretivas] = useState(currentSistema);
+  const [escopoCorretivas, setEscopoCorretivas] = useState(isCorretivasOnly ? 'geral' : currentSistema);
 
   useEffect(() => {
     if (sistema) {
-      setEscopoCorretivas(sistema.toLowerCase());
+      const norm = sistema.toLowerCase();
+      setEscopoCorretivas(norm === 'corretivas' ? 'geral' : norm);
+      if (norm === 'corretivas') {
+        setActiveReportType('corretivas');
+      }
     }
   }, [sistema]);
 
@@ -159,7 +164,7 @@ export default function Relatorios({ shoppingsMetadata = [] }) {
       </div>
 
       {/* Seletores de Tipo de Relatório (Separados e Identificados) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className={`grid grid-cols-1 ${isCorretivasOnly ? 'max-w-xl' : 'md:grid-cols-2'} gap-4`}>
         {/* Card 1: Relatório de Corretivas & Ocorrências */}
         <button
           type="button"
@@ -203,6 +208,7 @@ export default function Relatorios({ shoppingsMetadata = [] }) {
         </button>
 
         {/* Card 2: Relatório Técnico de Preventivas */}
+        {!isCorretivasOnly && (
         <button
           type="button"
           onClick={() => setActiveReportType('preventivas')}
@@ -243,6 +249,7 @@ export default function Relatorios({ shoppingsMetadata = [] }) {
             </p>
           </div>
         </button>
+        )}
       </div>
 
       {/* Formulário de Parâmetros e Filtros */}
@@ -310,7 +317,9 @@ export default function Relatorios({ shoppingsMetadata = [] }) {
                 onChange={(e) => setEscopoCorretivas(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
-                <option value={currentSistema}>Apenas {getSistemaNome(currentSistema)}</option>
+                {!isCorretivasOnly && (
+                  <option value={currentSistema}>Apenas {getSistemaNome(currentSistema)}</option>
+                )}
                 <option value="geral">Geral (Todos os Sistemas)</option>
               </select>
             </div>

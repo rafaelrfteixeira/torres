@@ -452,6 +452,55 @@ const shoppings = {
       bms: null,
     },
   },
+  'park-embu-ii': {
+    name: 'Park Embu II',
+    region: 'Sudeste',
+    logo: '/logo_parkembuII.png',
+    listaSDAI: null,
+    listaBMS: null,
+    excelLojasUrl: null,
+    ccEmails: [],
+    listaCorretivas: 'CC-2024-3-1000-MAN-PARK-EMBU-II',
+    novaCorretivaUrl: 'https://torrescx.sharepoint.com/:l:/s/Manutencao/JAC5auqRVpfQRoU2nvFiOS62AUq88g1bpzQuxvQIbVsOGko?nav=NGZjZjMxYTAtY2FmMi00ZDBkLTgwMmMtNDFmNTU1MGQ0NDc2',
+    responsavelShopping: {
+      sdai: null,
+      bms: null,
+    },
+  },
+  'tv-globo-sp': {
+    name: 'TV Globo SP',
+    region: 'Sudeste',
+    logo: '/logo_globo.png',
+    listaSDAI: null,
+    listaBMS: null,
+    excelLojasUrl: null,
+    ccEmails: [],
+    listaCorretivas: 'CC-2020-6-274-MAN-TVGLOBO-SP',
+    novaCorretivaUrl: 'https://torrescx.sharepoint.com/:l:/s/Manutencao/JABOwnM9e6_CTbA5odAape8WAcEzssCpO2JDtrGVbhjE7zE?nav=ZDBiOWY5NzYtMWYxNy00NjgzLWIxN2MtY2Q0MzFiZmU5ZjJk',
+    responsavelShopping: {
+      sdai: null,
+      bms: null,
+    },
+  },
+  'janssen': {
+    name: 'Janssen',
+    region: 'Sudeste',
+    logo: '/logo_janssen.png',
+    listaSDAI: null,
+    listaBMS: null,
+    excelLojasUrl: null,
+    ccEmails: [],
+    // Preventivas Área Comum (BMS)
+    excelPreventivasBmsUrl: 'https://torrescx.sharepoint.com/:x:/s/Manutencao/IQBBQU6oLxjKS7hdxg0H_o8bAQoaxo04mLVDBUzcGEmB5ZQ',
+    listaHistoricoPreventivasBms: 'JANSSEN_PREVENTIVAS_BMS',
+    listaCorretivas: 'CC-2024-6-1363-MAN-JANSSEN',
+    listaCorretivasBms: 'CC-2024-6-1363-MAN-JANSSEN',
+    novaCorretivaUrl: 'https://torrescx.sharepoint.com/:l:/s/Manutencao/JABi5tTAoPRMRbg4-1WodcyUAdNv_EG243aHW8LBHmIHYZ0?nav=YmRlNTVkYmQtNGQ0ZC00YTZmLWI1MWMtODFmMDBjZmJkZGQw',
+    responsavelShopping: {
+      sdai: null,
+      bms: null,
+    },
+  },
   'sandoz': {
     name: 'Sandoz',
     region: 'Sul',
@@ -498,9 +547,9 @@ const permissions = {
   'rafael.costal@torrescx.com.br': ['salvador-norte'],
   'joao.henrique@torrescx.com.br': ['salvador-norte'],
   'christopher.tavares@torrescx.com.br': ['plaza-shopping-recife'],
-  'brian.celestino@torrescx.com.br': ['siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz'],
-  'gabriel.furlanetto@torrescx.com.br': ['siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz'],
-  'pedro.teixeira@torrescx.com.br': ['siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz'],
+  'brian.celestino@torrescx.com.br': ['siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'park-embu-ii', 'tv-globo-sp', 'janssen'],
+  'gabriel.furlanetto@torrescx.com.br': ['siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'park-embu-ii', 'tv-globo-sp', 'janssen'],
+  'pedro.teixeira@torrescx.com.br': ['siemens', 'ecourbis', 'radisson-vila-olimpia', 'white-martins-cubatao', 'sandoz', 'park-embu-ii', 'tv-globo-sp', 'janssen'],
 };
 
 /**
